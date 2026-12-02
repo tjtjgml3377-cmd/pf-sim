@@ -821,7 +821,15 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
     return { geo: g, parcel, series, seriesNote };
   }
 
-  return { lookup, parseGeocode, parseParcel, parseSeries, qs };
+  /* 키 없이 화면 흐름을 보여 주는 샘플 응답(실제 호출 아님). series 는 호출한 쪽이 내장 시계열을 넘긴다. */
+  function sample(series) {
+    return { demo: true,
+      geo: { x: 126.99587, y: 37.53506, refined: '서울특별시 용산구 이태원동 124-3' },
+      parcel: { pnu: '1117013000101240003', jibun: '124-3', jiga: 29440000, year: 2025 },
+      series: series.slice(), seriesNote: '' };
+  }
+
+  return { sample, lookup, parseGeocode, parseParcel, parseSeries, qs };
 });
 
 /*
@@ -1436,7 +1444,8 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
   function renderAI(r) {
     const el = panels.ai, P = S.P, ser = S.apiSeries || AI.LAND_PRICE_124_3;
     const cp = AI.changePoint(ser), fc = AI.forecastLandPrice(ser, cp, { wPost: S.ai.wPost });
-    const srcNote = S.apiSeries ? 'V-World Open API로 가져온 시계열(' + ser[0][0] + '~' + ser[ser.length - 1][0] + ')' : '토지대장 값(2002~2026) 기본 내장';
+    const rng = ser[0][0] + '~' + ser[ser.length - 1][0];
+    const srcNote = S.apiSeries ? (S.apiDemo ? '샘플 데이터(실제 API 호출 아님, ' + rng + ')' : 'V-World Open API로 가져온 시계열(' + rng + ')') : '토지대장 값(2002~2026) 기본 내장';
     const cap = AI.capRate({ rf: S.ai.rf });
     const mo = AI.mergerOption(P, { sigma: S.ai.sigma });
     const sel = (id, label, opts, val, onch) => h('div', null, h('label', { for: id }, label), h('select', { id, onchange: e => onch(Number(e.target.value)) }, ...opts.map(o => h('option', { value: o[0], selected: Math.abs(o[0] - val) < 1e-9 ? 'selected' : null }, o[1]))));
@@ -1511,11 +1520,13 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
       A_.busy = false; renderApi();
     } }, A_.busy ? '조회 중…' : '공시지가 조회');
     if (A_.busy) go.disabled = true;
+    const demo = h('button', { type: 'button', class: 'btn', id: 'api-demo', onclick: () => { A_.res = PFOpenAPI.sample(AI.LAND_PRICE_124_3); A_.msg = ''; renderApi(); } }, '샘플 응답으로 체험(키 없이)');
     const ref = 31160000;       // 토지대장(2026-01-01 기준) 개별공시지가, 원/㎡
     let body = null;
     if (res) {
       const pr = res.parcel, tot = pr.jiga * S.P.siteM2 / 1e8, diff = pr.jiga / ref - 1;
       body = h('div', null,
+        res.demo ? h('div', { class: 'box warn', role: 'status' }, '샘플 데이터입니다. 실제 API 호출이 아니며, 키 없이 화면 흐름을 보여 주기 위한 예시입니다(공시지가는 2025년 조회값, 시계열은 내장 토지대장 값).') : null,
         h('div', { class: 'kpis' },
           kpi('지번(지오코더 정제)', res.geo.refined || '—', 'x ' + num(res.geo.x, 5) + ' / y ' + num(res.geo.y, 5)),
           kpi('PNU(필지번호)', pr.pnu || '—'),
@@ -1524,15 +1535,15 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
           kpi('토지대장 값 대비', Number.isFinite(diff) ? (diff >= 0 ? '+' : '') + num(diff * 100, 1) + '%' : '—', '기준 ' + num(ref, 0) + '원/㎡', Math.abs(diff) < 0.001 ? 'good' : 'warn')),
         res.series.length >= 2 ? h('p', null, '연도별 시계열 ' + res.series.length + '개(' + res.series[0][0] + '~' + res.series[res.series.length - 1][0] + ')를 받았습니다.') : h('p', { class: 'note' }, res.seriesNote),
         res.series.length >= 8 ? h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'btn', onclick: () => { S.apiSeries = res.series; renderAI(S.r); activate('ai'); } }, 'API 시계열로 AI 분석 다시 실행'),
-          S.apiSeries ? h('button', { type: 'button', class: 'btn ghost', onclick: () => { S.apiSeries = null; renderAI(S.r); renderApi(); } }, '내장 데이터로 되돌리기') : null) : null,
+          h('button', { type: 'button', class: 'btn', onclick: () => { S.apiSeries = res.series; S.apiDemo = !!res.demo; renderAI(S.r); activate('ai'); } }, 'API 시계열로 AI 분석 다시 실행'),
+          S.apiSeries ? h('button', { type: 'button', class: 'btn ghost', onclick: () => { S.apiSeries = null; S.apiDemo = false; renderAI(S.r); renderApi(); } }, '내장 데이터로 되돌리기') : null) : null,
         h('p', { class: 'note' }, '토지대장 값과 다르면 조회 필지가 다르거나 기준연도가 다른 것입니다. 숫자를 그대로 믿지 말고 토지대장과 대조하세요.'));
     }
     kids(el, 
       h('h2', null, 'Open API 연동 — V-World 공시지가 조회'),
       h('p', null, '지번 주소를 넣으면 V-World(국토교통부 공간정보 오픈플랫폼) API로 좌표 → 필지(PNU) → 개별공시지가를 가져와, 내장 데이터와 대조하고 AI 분석에 반영합니다.'),
       h('div', { class: 'box warn' }, '인증키는 이 화면에 직접 붙여넣어 쓰며 코드·GitHub에 저장되지 않습니다(이 탭을 닫으면 사라지는 세션 저장). V-World 키는 발급 때 등록한 서비스 주소에서만 동작할 수 있어, 이 페이지 주소(' + (location.hostname || 'localhost') + ')를 키의 서비스 URL로 등록해야 할 수 있습니다.'),
-      h('div', { class: 'row' }, h('div', null, h('label', { for: 'api-key' }, 'V-World 인증키'), key), h('div', null, h('label', { for: 'api-addr' }, '지번 주소'), addr), go),
+      h('div', { class: 'row' }, h('div', null, h('label', { for: 'api-key' }, 'V-World 인증키'), key), h('div', null, h('label', { for: 'api-addr' }, '지번 주소'), addr), go, demo),
       A_.msg ? h('div', { class: 'box warn', role: 'status' }, A_.msg) : null,
       body,
       h('div', { class: 'box' }, '호출 순서: ① /req/address(지오코더) → ② /req/data(LP_PA_CBND_BUBUN, 필지·최신 공시지가) → ③ /ned/data/getIndvdLandPriceAttr(연도별 공시지가). 브라우저가 직접 호출을 막으면 JSONP로 한 번 더 시도합니다. ③은 응답 형식이 달라 실패할 수 있으며, 그 경우 ②의 최신값만 사용합니다(확실하지 않음).')
