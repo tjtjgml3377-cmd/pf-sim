@@ -1255,6 +1255,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
   const S = { P: M.clone(M.BASE), active: 'summary', mc: null, mcKey: '', mcRun: null, landTarget: { margin: 12, irr: 15 }, ai: { wPost: 0.5, rf: 3.961, sigma: 0.30 }, api: { addr: '서울특별시 용산구 이태원동 124-3', res: null, busy: false, msg: '' }, apiSeries: null };
   const panels = {}, tabBtns = {};
   const $ = id => document.getElementById(id);
+  const kids = (el, ...k) => el.replaceChildren(...k.filter(x => x != null && x !== false));   // null·false 자식은 건너뜀("null" 글자 방지)
   const store = {
     get() { try { return JSON.parse(localStorage.getItem(STORE)); } catch (e) { return null; } },
     set(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) { /* 저장 불가 환경은 무시 */ } }
@@ -1270,7 +1271,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
       : r.pf.topup > 0.05 ? ['warn', `이익은 ${eok(r.profit)}이지만 공사 중 자금이 모자라 시행사 자금보충 ${eok(r.pf.topup)}이 필요합니다.`]
       : ['good', `PF가 전액 상환되고 이익 ${eok(r.profit)}(이익률 ${pct(r.margin)}), Equity IRR ${pct(r.equityIRR)}입니다.`];
     const ct = r.cost;
-    el.replaceChildren(
+    kids(el, 
       h('h2', null, '결론'),
       h('div', { class: 'box ' + (verdict[0] === 'good' ? '' : 'warn') }, verdict[1]),
       h('div', { class: 'kpis' },
@@ -1309,7 +1310,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
     for (let t = 0; t < n; t++) rows.push([String(t), num(s.inflow[t]), num(s.opex[t]), num(s.interest[t], 2), num(s.fee[t], 2), num(s.balance[t]), num(s.draw[t]), num(s.eq[t]), num(s.proj[t])]);
     const csv = ['월,입금,운영지출,이자,수수료,PF잔액,PF인출,자기자본흐름,프로젝트CF']
       .concat(Array.from({ length: n }, (_, t) => [t, s.inflow[t], s.opex[t], s.interest[t], s.fee[t], s.balance[t], s.draw[t], s.eq[t], s.proj[t]].map(x => Number(x).toFixed(4)).join(','))).join('\n');
-    panels.cash.replaceChildren(
+    kids(panels.cash, 
       h('h2', null, '월별 현금흐름'),
       svgNode(C.cashflow(s, r.completion)),
       h('p', { class: 'note' }, '초록=입금, 주황=지출(공사·이자·수수료), 검은 선=PF 잔액(억원). 막대에 마우스를 올리면 금액이 보입니다.'),
@@ -1323,7 +1324,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
     const P = S.P, ex = M.exitRates(P), eq = r.equity;
     const tr = P.pf.map((t, i) => [t.name, num(t.amt, 0), pct(t.rate + P.rateAdd), pct(t.fee), num(r.pf.unpaid[i], 2), pct(ex[i], 1)]);
     const own = (nm, c, d, irr) => [nm, num(c), num(d), c > 0 ? num(d / c, 2) + '배' : '—', pct(irr)];
-    panels.struct.replaceChildren(
+    kids(panels.struct, 
       h('h2', null, 'PF 구조와 상환 안정성'),
       h('div', { class: 'kpis' },
         kpi('PF 총한도', eok(r.pf.total, 0), '실제 최대 잔액 ' + eok(r.pf.peak)),
@@ -1355,7 +1356,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
     const grid = []; for (let L = Math.round(P.land * 0.8 / 5) * 5; L <= P.land * 1.25; L += 5) {
       const q = M.run(Object.assign({}, P, { land: L })); grid.push({ cells: [num(L, 0), num(q.profit), pct(q.margin), pct(q.equityIRR), num(q.pf.topup)], tone: q.margin < T.margin / 100 ? 'bad' : '' });
     }
-    panels.land.replaceChildren(
+    kids(panels.land, 
       h('h2', null, '적정 토지가격 역산'),
       h('p', null, '"분양가·공사비·금융조건을 놓고, 토지를 얼마까지 사야 목표 수익이 나오는가?"를 거꾸로 푸는 화면입니다.'),
       h('div', { class: 'row' }, mk('tm', '목표 이익률 (%)', T.margin, 0, 40, 0.5), mk('ti', '목표 Equity IRR (%)', T.irr, 0, 80, 0.5)),
@@ -1371,7 +1372,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
   /* ---------- 스트레스 ---------- */
   function renderStress(r) {
     const st = A.stressTable(S.P), tor = A.tornado(S.P);
-    panels.stress.replaceChildren(
+    kids(panels.stress, 
       h('h2', null, '스트레스 테스트와 민감도'),
       h('h3', null, '어떤 변수가 이익을 가장 크게 흔드는가 (토네이도)'),
       svgNode(C.tornado(tor)),
@@ -1394,7 +1395,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
     if (S.mcRun) btn.disabled = true;
     const bar = h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, h('i', { id: 'mc-bar' }));
     const res = S.mc;
-    el.replaceChildren(
+    kids(el, 
       h('h2', null, '몬테카를로 위험분석'),
       h('p', null, '분양가·공사비·금리·공기·선분양률을 "시장 요인" 하나에 묶어 함께 흔들며 사업을 수천 번 반복합니다. 나쁜 일이 따로가 아니라 같이 오는 위험을 보려는 것입니다.'),
       h('div', { class: 'row' }, h('div', null, h('label', { for: 'mc-runs' }, '시행 횟수'), sel), btn),
@@ -1441,7 +1442,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
     const sel = (id, label, opts, val, onch) => h('div', null, h('label', { for: id }, label), h('select', { id, onchange: e => onch(Number(e.target.value)) }, ...opts.map(o => h('option', { value: o[0], selected: Math.abs(o[0] - val) < 1e-9 ? 'selected' : null }, o[1]))));
     const rfIn = h('input', { id: 'ai-rf', type: 'number', value: String(S.ai.rf), step: '0.01', min: '0.5', max: '10', inputmode: 'decimal',
       onchange: e => { const v = Number(e.target.value); const ok = e.target.value.trim() !== '' && v >= 0.5 && v <= 10; e.target.setAttribute('aria-invalid', ok ? 'false' : 'true'); if (ok) { S.ai.rf = v; renderAIOnly(); } } });
-    el.replaceChildren(
+    kids(el, 
       h('h2', null, 'AI·데이터 분석'),
       h('p', { class: 'note' }, '아래 3가지는 이 프로젝트에서 직접 구현한 분석입니다(외부 AI API 호출 없음). 마지막 "투자심사 프롬프트"는 결과를 챗봇에 붙여 넣어 반론을 받기 위한 도구입니다.'),
 
@@ -1527,7 +1528,7 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
           S.apiSeries ? h('button', { type: 'button', class: 'btn ghost', onclick: () => { S.apiSeries = null; renderAI(S.r); renderApi(); } }, '내장 데이터로 되돌리기') : null) : null,
         h('p', { class: 'note' }, '토지대장 값과 다르면 조회 필지가 다르거나 기준연도가 다른 것입니다. 숫자를 그대로 믿지 말고 토지대장과 대조하세요.'));
     }
-    el.replaceChildren(
+    kids(el, 
       h('h2', null, 'Open API 연동 — V-World 공시지가 조회'),
       h('p', null, '지번 주소를 넣으면 V-World(국토교통부 공간정보 오픈플랫폼) API로 좌표 → 필지(PNU) → 개별공시지가를 가져와, 내장 데이터와 대조하고 AI 분석에 반영합니다.'),
       h('div', { class: 'box warn' }, '인증키는 이 화면에 직접 붙여넣어 쓰며 코드·GitHub에 저장되지 않습니다(이 탭을 닫으면 사라지는 세션 저장). V-World 키는 발급 때 등록한 서비스 주소에서만 동작할 수 있어, 이 페이지 주소(' + (location.hostname || 'localhost') + ')를 키의 서비스 URL로 등록해야 할 수 있습니다.'),
@@ -1540,13 +1541,13 @@ textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Con
 
   /* ---------- 정적 탭 ---------- */
   function renderMap() {
-    panels.map.replaceChildren(h('h2', null, '수업 개념 → 구현 위치'),
+    kids(panels.map, h('h2', null, '수업 개념 → 구현 위치'),
       table(['수업 개념', '구현 위치', '구현 방식'], D.MAPPING.map(m => [m.concept, m.where, m.how]), { caption: '학습 내용 매핑' }),
       h('p', { class: 'note' }, '주차 번호는 확인하지 못해 적지 않았습니다. 제출 전에 본인 강의계획서의 주차와 맞춰 고쳐 주세요.'));
   }
   function renderAbout() {
     const li = t => h('li', null, t);
-    panels.about.replaceChildren(h('h2', null, '한계와 출처'),
+    kids(panels.about, h('h2', null, '한계와 출처'),
       h('h3', null, '이 모델이 못하는 것 / 확인되지 않은 것'),
       h('ul', null,
         li('분양가(판매 1.20억/평, 업무 0.80억/평)의 시장 근거는 확인되지 않았습니다. 가정입니다.'),
