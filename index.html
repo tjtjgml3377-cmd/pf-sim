@@ -1,0 +1,1474 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<title>PF 개발사업 시뮬레이터</title>
+<style>
+:root{
+  --bg:#f5f4f0; --surface:#fff; --ink:#1d2328; --muted:#5b6670; --line:#dcdad2;
+  --accent:#0d5c63; --accent-ink:#fff; --good:#1b7a46; --bad:#b3261e; --warn:#8a5a00;
+  --c-in:#2f7f86; --c-out:#c8553d; --c-line:#1d2328; --mark:#8a5a00;
+  --r:10px; --sh:0 1px 2px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181b; --surface:#1c2226; --ink:#e8ebed; --muted:#9aa5ad; --line:#2f383e;
+    --accent:#58b6bd; --accent-ink:#0b1417; --good:#5cc38a; --bad:#ff8a80; --warn:#e5b25d;
+    --c-in:#58b6bd; --c-out:#e8806a; --c-line:#e8ebed; --mark:#e5b25d; --sh:none;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--surface);padding:8px 12px;z-index:9;border-radius:6px}
+h1{font-size:1.35rem;margin:0;letter-spacing:-.01em}
+h2{font-size:1.1rem;margin:0 0 .6rem}
+h3{font-size:.98rem;margin:1.4rem 0 .5rem}
+p{margin:.4rem 0}
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 0}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.88rem}
+.tag{display:inline-block;margin-left:6px;padding:1px 8px;border:1px solid var(--line);border-radius:99px;font-size:.75rem}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.btn{font:inherit;padding:7px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;cursor:pointer;min-height:40px}
+.btn:hover{border-color:var(--accent)}
+.btn.on,.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.side{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:4px 12px 12px}
+.side summary{cursor:pointer;font-weight:700;padding:10px 0}
+.hint{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+.grp{border:0;border-top:1px solid var(--line);margin:8px 0 0;padding:6px 0 0}
+.grp legend{font-weight:600;font-size:.85rem;color:var(--muted);padding:0 4px 0 0}
+.fld{margin:6px 0}
+.fld label{display:block;font-size:.84rem}
+.u{color:var(--muted)}
+.fld input{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:38px}
+.fld input[aria-invalid="true"]{border-color:var(--bad)}
+.err{color:var(--bad);font-size:.78rem;min-height:0}
+main{min-width:0}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px;padding-bottom:0;scrollbar-width:thin}
+.tab{flex:none;font:inherit;border:0;background:none;color:var(--muted);padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;min-height:44px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh);min-width:0}
+.panel[hidden]{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 6px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);min-width:0}
+.kpi-l{font-size:.78rem;color:var(--muted)}
+.kpi-v{font-size:1.3rem;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi-s{font-size:.75rem;color:var(--muted)}
+.kpi.good .kpi-v{color:var(--good)}.kpi.bad .kpi-v{color:var(--bad)}.kpi.warn .kpi-v{color:var(--warn)}
+.tbl-wrap{overflow-x:auto;margin:8px 0}
+.tbl{border-collapse:collapse;width:100%;font-size:.88rem}
+.tbl caption{text-align:left;font-weight:600;padding:4px 0;color:var(--muted)}
+.tbl th,.tbl td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl thead th{background:var(--bg);font-weight:600;text-align:left}
+.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tbody th{text-align:left;font-weight:500;white-space:normal;min-width:130px}
+.tbl tr.bad td,.tbl tr.bad th{color:var(--bad)}.tbl tr.sum td,.tbl tr.sum th{font-weight:700;background:var(--bg)}
+.tbl.compact th,.tbl.compact td{padding:3px 8px;font-size:.8rem}
+.chart{width:100%;height:auto;display:block;max-height:360px}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .ax{fill:var(--muted);font-size:11px}
+.chart .b-in{fill:var(--c-in)}.chart .b-out{fill:var(--c-out)}
+.chart .ln-a{stroke:var(--c-line);stroke-width:2}
+.chart .dot{fill:var(--c-line)}
+.chart .mark{stroke:var(--mark);stroke-width:1.5;stroke-dasharray:4 3}
+.chart .zero{stroke:var(--ink);stroke-width:1}
+.note{color:var(--muted);font-size:.84rem}
+.box{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:10px 12px;background:var(--bg);margin:10px 0}
+.box.warn{border-left-color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}
+.row label{display:block;font-size:.82rem;color:var(--muted)}
+.row input,.row select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:40px;max-width:100%}
+.bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);width:0}
+textarea.prompt{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#alert:not(:empty){background:var(--surface);border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px}
+.foot{color:var(--muted);font-size:.8rem;padding-top:18px;padding-bottom:30px}
+@media (max-width:860px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;max-height:none}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+:root[data-theme="dark"]{
+    --bg:#14181b; --surface:#1c2226; --ink:#e8ebed; --muted:#9aa5ad; --line:#2f383e;
+    --accent:#58b6bd; --accent-ink:#0b1417; --good:#5cc38a; --bad:#ff8a80; --warn:#e5b25d;
+    --c-in:#58b6bd; --c-out:#e8806a; --c-line:#e8ebed; --mark:#e5b25d; --sh:none;
+  }
+
+</style>
+
+<a class="skip" href="#out">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>PF 개발사업 시뮬레이터</h1>
+      <p class="sub">이태원동 124-3 · 월별 현금흐름 → PF 구조 → IRR → 위험분석 → AI 분석 <span class="tag">학습용 · 투자자문 아님</span></p>
+    </div>
+    <div class="actions" role="group" aria-label="시나리오">
+      <button type="button" data-preset="base" class="btn on">기준안</button>
+      <button type="button" data-preset="conservative" class="btn">보수안</button>
+      <button type="button" data-preset="bull" class="btn">낙관안</button>
+      <button type="button" id="reset" class="btn ghost">입력 초기화</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="가정 입력">
+    <details open id="inputs-box">
+      <summary>가정 입력 <span class="hint">값을 바꾸면 모든 결과가 즉시 다시 계산됩니다</span></summary>
+      <div id="form"></div>
+    </details>
+  </aside>
+
+  <main id="out" tabindex="-1">
+    <div id="alert" role="status" aria-live="polite"></div>
+    <div class="tabs" role="tablist" aria-label="분석 화면" id="tabs"></div>
+    <div id="panels"></div>
+  </main>
+</div>
+
+<footer class="foot wrap">
+  <p>참고용 프로토타입입니다. 법률·세무·투자 자문이 아니며, 입력 가정과 모형 한계에 따라 결과가 크게 달라질 수 있습니다. 모든 계산은 이 브라우저 안에서만 이루어지고 서버로 전송되지 않습니다.</p>
+</footer>
+
+<noscript><p class="wrap">이 프로그램은 JavaScript가 필요합니다. 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+
+
+<script>
+/*
+ * finance.js — 금융 기본 함수 (수업: 시간가치, NPV, IRR)
+ * 월별 현금흐름 배열 cf[0..T]를 받아 계산합니다. 브라우저·Node 양쪽 동작.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PFFinance = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* 월 할인율 r로 할인한 NPV */
+  function npv(rate, cf) {
+    let v = 0;
+    for (let t = 0; t < cf.length; t++) v += cf[t] / Math.pow(1 + rate, t);
+    return v;
+  }
+
+  /* 월 IRR (이분법). 부호가 바뀌지 않으면 NaN. */
+  function irrMonthly(cf) {
+    let hasPos = false, hasNeg = false;
+    for (const x of cf) { if (x > 1e-9) hasPos = true; if (x < -1e-9) hasNeg = true; }
+    if (!hasPos || !hasNeg) return NaN;
+    let lo = -0.99, hi = 1.0;
+    let flo = npv(lo, cf), fhi = npv(hi, cf);
+    if (flo * fhi > 0) return NaN;
+    for (let i = 0; i < 200; i++) {
+      const mid = (lo + hi) / 2;
+      const fm = npv(mid, cf);
+      if (Math.abs(fm) < 1e-10) return mid;
+      if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+    }
+    return (lo + hi) / 2;
+  }
+
+  /* 연 환산 IRR = (1 + 월 IRR)^12 − 1 */
+  function irrAnnual(cf) {
+    const m = irrMonthly(cf);
+    return Number.isNaN(m) ? NaN : Math.pow(1 + m, 12) - 1;
+  }
+
+  /* 연 할인율로 월 NPV */
+  function npvAnnual(annualRate, cf) {
+    return npv(Math.pow(1 + annualRate, 1 / 12) - 1, cf);
+  }
+
+  /* 이분법 해 찾기: f(x)=target 이 되는 x (f는 단조 가정) */
+  function solve(f, lo, hi, target, tol) {
+    const t = tol || 1e-6;
+    let flo = f(lo) - target, fhi = f(hi) - target;
+    if (Number.isNaN(flo) || Number.isNaN(fhi) || flo * fhi > 0) return NaN;
+    for (let i = 0; i < 80; i++) {
+      const mid = (lo + hi) / 2;
+      const fm = f(mid) - target;
+      if (Math.abs(fm) < t) return mid;
+      if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+    }
+    return (lo + hi) / 2;
+  }
+
+  /* 난수: 재현 가능한 시드(mulberry32) + 정규분포(Box–Muller) */
+  function rng(seed) {
+    let a = seed >>> 0;
+    const uni = () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    let spare = null;
+    const norm = () => {
+      if (spare !== null) { const s = spare; spare = null; return s; }
+      let u = 0, v = 0;
+      while (u === 0) u = uni();
+      v = uni();
+      const m = Math.sqrt(-2 * Math.log(u));
+      spare = m * Math.sin(2 * Math.PI * v);
+      return m * Math.cos(2 * Math.PI * v);
+    };
+    return { uni, norm };
+  }
+
+  function percentile(sortedAsc, p) {
+    if (!sortedAsc.length) return NaN;
+    const idx = (sortedAsc.length - 1) * p;
+    const lo = Math.floor(idx), hi = Math.ceil(idx);
+    return sortedAsc[lo] + (sortedAsc[hi] - sortedAsc[lo]) * (idx - lo);
+  }
+
+  return { npv, npvAnnual, irrMonthly, irrAnnual, solve, rng, percentile };
+});
+
+/*
+ * model.js — 개발사업 PF 월별 현금흐름 모델 (수업의 핵심: 사업수지 → 금융구조 → IRR → 위험)
+ *
+ * 단위: 금액 억원, 면적 ㎡(분양면적은 평), 단가 억원/평, 이율 연 %, 기간 개월.
+ * 흐름: 토지 계약금(M0) → 토지 잔금·취득세(M6) → 착공(M7~) → 준공 → 입주·잔금 → 일괄매각/상환
+ *
+ * 자금 조달 규칙(asneeded): 자금이 모자라는 달에 ① 자기자본 → ② PF(선·중·후 한도 비례)
+ *                          → ③ 그래도 모자라면 시행사 자금보충. 준공 이후 남는 현금은 선순위→중순위→후순위 순으로 상환,
+ *                          PF가 0이 되면 자기자본 워터폴로 배당.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./finance.js'));
+  else root.PFModel = factory(root.PFFinance);
+})(typeof self !== 'undefined' ? self : this, function (F) {
+  'use strict';
+
+  const PY = 3.3058; // 1평 = 3.3058㎡
+
+  /* 기준안: 이태원동 124-3 (대지 561㎡, 교수 확정 매각가 210억) */
+  const BASE = {
+    name: '이태원동 124-3',
+    siteM2: 561,
+    // 토지
+    land: 210, landDepPct: 0.10, landBalMonth: 6, acqTaxPct: 0.046,
+    // 면적·분양가
+    aboveM2: 1120.7, baseM2: 1523.9, cultM2: 760.3,
+    saleRetPy: 170, saleOffPy: 169,       // 분양 면적(평): 판매 / 업무
+    priceRet: 1.20, priceOff: 0.80,       // 분양가(억/평)
+    // 공사
+    costAbove: 0.0925, costBaseMult: 1.56, // 지상 평당 공사비(억/평), 지하 배수
+    conMonths: 24, startMonth: 7,
+    // 문화시설(임대 후 일괄매각)
+    cultRent: 8.0, cultVac: 0.08, cultCap: 0.065, opMonths: 5, // 임대료 만원/㎡/월
+    // 간접비(억)
+    indDesign: 11.7, indContingency: 4.9, indTax: 8.5, indHold: 0.3, mktPct: 0.035,
+    // 분양 스케줄
+    saleStart: 7, presale: 0.70, finalSold: 1.0, sellOutMonths: 6,
+    saleMonths: 9, midInstallments: 6, lateDiscount: 0,
+    sweepEarly: true, revolving: true, costCurve: 'scurve',
+    payDown: 0.10, payMid: 0.60, payFinal: 0.30,
+    // PF (선순위·중순위·후순위)
+    pfStart: 6,
+    pf: [
+      { name: '선순위', amt: 120, rate: 0.067, fee: 0.015 },
+      { name: '중순위', amt: 30,  rate: 0.090, fee: 0.025 },
+      { name: '후순위', amt: 15,  rate: 0.120, fee: 0.035 }
+    ],
+    // 자기자본 (A 시행사 / B·C 재무적투자자)
+    equity: { A: 30, B: 25, C: 35 },
+    prefBC: 0.12, prefA: 0.10, splitA: 0.30,
+    // 스트레스 변수 (기본값 = 중립)
+    priceMult: 1, costMult: 1, rateAdd: 0, delay: 0
+  };
+
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const sum = a => a.reduce((s, x) => s + x, 0);
+
+  /* 분양 스케줄: 월별 계약액·입금액·분양수수료 */
+  function buildSales(P, T, completion) {
+    const V = (P.saleRetPy * P.priceRet + P.saleOffPy * P.priceOff) * P.priceMult;
+    const pc = Math.min(P.presale, P.finalSold);
+    const receipts = new Array(T + 2).fill(0);
+    const mkt = new Array(T + 2).fill(0);
+    const contracts = new Array(T + 2).fill(0);
+
+    const addCohort = (s, v) => {
+      contracts[s] += v; mkt[s] += v * P.mktPct;
+      if (s > completion) { receipts[s] += v; return; }       // 준공 후 계약은 전액 즉시 입금
+      receipts[s] += v * P.payDown;
+      const mid = v * P.payMid;
+      if (s < completion) {
+        // 중도금: 계약 후 준공까지 n회 균등 분할 납부(마지막 회차는 준공월)
+        const n = Math.min(P.midInstallments, completion - s);
+        for (let j = 1; j <= n; j++) {
+          const m = s + Math.round(j * (completion - s) / n);
+          receipts[m] += mid / n;
+        }
+        receipts[completion + 1] += v * P.payFinal;
+      } else {
+        receipts[completion + 1] += mid + v * P.payFinal;
+      }
+    };
+
+    // 선분양: saleStart부터 saleMonths개월 동안 준공 전 분양분(pc)을 계약
+    const n1 = Math.min(P.saleMonths, completion - P.saleStart + 1);
+    if (n1 > 0 && pc > 0) for (let k = 0; k < n1; k++) addCohort(P.saleStart + k, pc * V / n1);
+    const rest = P.finalSold - pc;
+    if (rest > 1e-12) {
+      const n2 = P.sellOutMonths;
+      for (let k = 1; k <= n2; k++) addCohort(completion + k, rest * V * (1 - P.lateDiscount) / n2);
+    }
+    return { V, receipts, mkt, contracts };
+  }
+
+  /* 메인: 월별 시뮬레이션 */
+  function run(input) {
+    const P = Object.assign(clone(BASE), input || {});
+    if (input && input.pf) P.pf = clone(input.pf);
+    if (input && input.equity) P.equity = Object.assign({}, BASE.equity, input.equity);
+
+    const conMonths = P.conMonths + Math.round(P.delay);
+    const completion = P.startMonth + conMonths - 1;
+    const opEnd = completion + P.opMonths;
+    const T = Math.max(completion + P.sellOutMonths, opEnd) ;
+    const N = T + 2;
+
+    const sales = buildSales(P, T, completion);
+    const abovePy = P.aboveM2 / PY, basePy = P.baseM2 / PY;
+    const direct = (abovePy * P.costAbove + basePy * P.costAbove * P.costBaseMult) * P.costMult;
+    const acqTax = P.land * P.acqTaxPct;
+
+    const noi = P.cultM2 * P.cultRent * 12 * (1 - P.cultVac) / 1e4;    // 연 NOI(억)
+    const cultValue = noi / P.cultCap;
+
+    /* 사업비 지급(금융비 제외) */
+    const out = { land: Array(N).fill(0), tax: Array(N).fill(0), direct: Array(N).fill(0), design: Array(N).fill(0),
+                  cont: Array(N).fill(0), ptax: Array(N).fill(0), hold: Array(N).fill(0) };
+    out.land[0] += P.land * P.landDepPct;
+    out.land[P.landBalMonth] += P.land * (1 - P.landDepPct);
+    out.tax[P.landBalMonth] += acqTax;
+    out.design[P.landBalMonth] += P.indDesign * 0.5;
+    // 공사비 투입곡선: 'scurve'(초반·후반이 완만한 종형) 또는 'flat'(균등)
+    const w = [];
+    for (let k = 0; k < conMonths; k++) w.push(P.costCurve === 'flat' ? 1 : Math.sin(Math.PI * (k + 0.5) / conMonths));
+    const wSum = sum(w);
+    for (let k = 0; k < conMonths; k++) {
+      const t = P.startMonth + k, share = w[k] / wSum;
+      out.direct[t] += direct * share;
+      out.design[t] += P.indDesign * 0.5 / conMonths;
+      out.cont[t] += P.indContingency * share;
+    }
+    out.ptax[completion] += P.indTax;
+    const holdN = T - P.landBalMonth + 1;
+    for (let t = P.landBalMonth; t <= T; t++) out.hold[t] += P.indHold / holdN;
+
+    /* 수입 */
+    const opInc = Array(N).fill(0), cultSale = Array(N).fill(0);
+    for (let t = completion + 1; t <= opEnd; t++) opInc[t] += noi / 12;
+    cultSale[opEnd] += cultValue;
+
+    const inflow = [], opexOut = [];
+    for (let t = 0; t < N; t++) {
+      inflow[t] = sales.receipts[t] + opInc[t] + cultSale[t];
+      opexOut[t] = out.land[t] + out.tax[t] + out.direct[t] + out.design[t] + out.cont[t] + out.ptax[t] + out.hold[t] + sales.mkt[t];
+    }
+
+    /* 자금 조달·상환 */
+    const eqCommit = P.equity;
+    const eqTotal = eqCommit.A + eqCommit.B + eqCommit.C;
+    const eqLeft = { A: eqCommit.A, B: eqCommit.B, C: eqCommit.C };
+    const pfBal = P.pf.map(() => 0);
+    const pfUndrawn = P.pf.map(x => x.amt);
+    const feeTotal = sum(P.pf.map(x => x.amt * x.fee));
+    const rates = P.pf.map(x => x.rate + P.rateAdd);
+
+    const contrib = { A: Array(N).fill(0), B: Array(N).fill(0), C: Array(N).fill(0) };
+    const topupA = Array(N).fill(0);
+    const interestArr = Array(N).fill(0), feeArr = Array(N).fill(0);
+    const balSeries = Array(N).fill(0), drawSeries = Array(N).fill(0), cashSeries = Array(N).fill(0);
+    const dist = { A: Array(N).fill(0), B: Array(N).fill(0), C: Array(N).fill(0) };
+
+    /* 워터폴 상태: B·C(1순위, 연 pref), A(2순위), 잔여 A:BC */
+    const gBC = Math.pow(1 + P.prefBC, 1 / 12) - 1, gA = Math.pow(1 + P.prefA, 1 / 12) - 1;
+    const bal1 = { B: 0, C: 0 }, bal2 = { A: 0 };
+    const capTotal = { A: 0, B: 0, C: 0 };
+
+    let cash = 0, peakDebt = 0, undrawnAtStart = NaN, interestSum = 0, topupSum = 0;
+    let cashFlowForCoverage = 0;
+
+    for (let t = 0; t < N; t++) {
+      // 워터폴 청구액 누적(월 복리)
+      if (t > 0) { bal1.B *= 1 + gBC; bal1.C *= 1 + gBC; bal2.A *= 1 + gA; }
+
+      // 이자(전월 말 잔액 기준), 수수료
+      let interest = 0;
+      for (let k = 0; k < pfBal.length; k++) interest += pfBal[k] * rates[k] / 12;
+      const fee = (t === P.pfStart) ? feeTotal : 0;
+      interestArr[t] = interest; feeArr[t] = fee; interestSum += interest;
+
+      cash += inflow[t] - opexOut[t] - interest - fee;
+
+      // 부족분 조달
+      if (cash < -1e-12) {
+        let need = -cash;
+        const eqAvail = eqLeft.A + eqLeft.B + eqLeft.C;
+        const fromEq = Math.min(need, eqAvail);
+        if (fromEq > 0) {
+          ['A', 'B', 'C'].forEach(k => {
+            const part = fromEq * eqLeft[k] / eqAvail;
+            eqLeft[k] -= part; contrib[k][t] += part; capTotal[k] += part;
+            if (k === 'A') bal2.A += part; else bal1[k] += part;
+          });
+          need -= fromEq;
+        }
+        if (need > 1e-12 && t >= P.pfStart) {
+          const und = sum(pfUndrawn);
+          const fromPF = Math.min(need, und);
+          if (fromPF > 0) {
+            for (let k = 0; k < pfBal.length; k++) {
+              const part = fromPF * pfUndrawn[k] / und;
+              pfBal[k] += part; pfUndrawn[k] -= part;
+            }
+            drawSeries[t] = fromPF;
+            need -= fromPF;
+          }
+        }
+        if (need > 1e-12) {                       // 자금보충(시행사 A)
+          topupA[t] += need; topupSum += need;
+          contrib.A[t] += need; capTotal.A += need; bal2.A += need;
+          need = 0;
+        }
+        cash = 0;
+      }
+
+      // 상환: 남는 현금은 선순위부터. 분양 입금이 시작된 뒤에는(sweepEarly) 공사 중에도 갚고,
+      // 회전형(revolving)이면 갚은 한도를 다시 쓸 수 있다.
+      if (cash > 1e-12 && (t > completion || (P.sweepEarly && t >= P.saleStart))) {
+        for (let k = 0; k < pfBal.length && cash > 1e-12; k++) {
+          const pay = Math.min(cash, pfBal[k]);
+          pfBal[k] -= pay; cash -= pay;
+          if (P.revolving) pfUndrawn[k] += pay;
+        }
+      }
+      // PF 소멸 후 배당
+      if (t > completion && cash > 1e-12 && sum(pfBal) < 1e-9) {
+        let d = cash; cash = 0;
+        // 1순위: B·C
+        const c1 = bal1.B + bal1.C;
+        if (c1 > 1e-12) {
+          const p1 = Math.min(d, c1);
+          const pB = p1 * bal1.B / c1, pC = p1 * bal1.C / c1;
+          dist.B[t] += pB; dist.C[t] += pC; bal1.B -= pB; bal1.C -= pC; d -= p1;
+        }
+        // 2순위: A
+        if (d > 1e-12 && bal2.A > 1e-12) {
+          const p2 = Math.min(d, bal2.A);
+          dist.A[t] += p2; bal2.A -= p2; d -= p2;
+        }
+        // 잔여: A 30% / B·C 70%(자본 비례)
+        if (d > 1e-12) {
+          const a = d * P.splitA, bc = d - a;
+          const cb = capTotal.B + capTotal.C;
+          dist.A[t] += a;
+          dist.B[t] += cb > 0 ? bc * capTotal.B / cb : bc / 2;
+          dist.C[t] += cb > 0 ? bc * capTotal.C / cb : bc / 2;
+        }
+      }
+
+      const bal = sum(pfBal);
+      balSeries[t] = bal; cashSeries[t] = cash;
+      if (bal > peakDebt) peakDebt = bal;
+      if (t === P.startMonth - 1) {
+        undrawnAtStart = sum(pfUndrawn);
+      }
+    }
+
+    /* 기말 미상환·미배당 처리 */
+    const unpaid = pfBal.slice();
+    const unpaidTotal = sum(unpaid);
+    if (cash > 1e-9 && unpaidTotal < 1e-9) { // 안전장치(정상 흐름에서는 0)
+      dist.A[N - 1] += cash; cash = 0;
+    }
+
+    /* 지표 */
+    const salesTotal = sum(sales.contracts);
+    const opTotal = noi / 12 * P.opMonths;
+    const revenue = salesTotal + cultValue + opTotal;
+    const costLand = P.land, costTax = acqTax;
+    const costDirect = direct;
+    const costIndirect = P.indDesign + P.indContingency + P.indTax + P.indHold + sum(sales.mkt);
+    const costFinance = interestSum + feeTotal;
+    const costTotal = costLand + costTax + costDirect + costIndirect + costFinance;
+    const profit = revenue - costTotal;
+
+    const projCF = [];
+    for (let t = 0; t < N; t++) projCF[t] = inflow[t] - opexOut[t];
+    const eqAll = [], eqA = [], eqB = [], eqC = [];
+    for (let t = 0; t < N; t++) {
+      eqA[t] = dist.A[t] - contrib.A[t]; eqB[t] = dist.B[t] - contrib.B[t]; eqC[t] = dist.C[t] - contrib.C[t];
+      eqAll[t] = eqA[t] + eqB[t] + eqC[t];
+    }
+    const contribTotal = sum(contrib.A) + sum(contrib.B) + sum(contrib.C);
+    const distTotal = sum(dist.A) + sum(dist.B) + sum(dist.C);
+    const pfTotal = sum(P.pf.map(x => x.amt));
+    const drawnTotal = pfTotal - sum(pfUndrawn);
+
+    // 공사비 확보율: (착공~준공 분양입금 + 착공 시점 미인출 PF 한도) / (착공~준공 직접공사+간접 지급)
+    let rcv = 0, spend = 0;
+    for (let t = P.startMonth; t <= completion; t++) {
+      rcv += sales.receipts[t];
+      spend += out.direct[t] + out.design[t] + out.cont[t] + sales.mkt[t];
+    }
+    const coverage = spend > 0 ? (rcv + (Number.isNaN(undrawnAtStart) ? 0 : undrawnAtStart)) / spend : NaN;
+
+    return {
+      P, T, N, completion, opEnd, direct,
+      rev: { sale: salesTotal, cult: cultValue, op: opTotal, total: revenue },
+      cost: { land: costLand, tax: costTax, direct: costDirect, indirect: costIndirect,
+              interest: interestSum, fee: feeTotal, finance: costFinance, total: costTotal,
+              mkt: sum(sales.mkt) },
+      profit, margin: revenue ? profit / revenue : NaN, marginOnCost: costTotal ? profit / costTotal : NaN,
+      projectIRR: P.lite ? NaN : F.irrAnnual(projCF),
+      equityIRR: F.irrAnnual(eqAll),
+      irrA: P.lite ? NaN : F.irrAnnual(eqA), irrB: P.lite ? NaN : F.irrAnnual(eqB), irrC: P.lite ? NaN : F.irrAnnual(eqC),
+      equityMultiple: contribTotal > 0 ? distTotal / contribTotal : NaN,
+      equity: { contribTotal, distTotal, A: sum(contrib.A), B: sum(contrib.B), C: sum(contrib.C),
+                distA: sum(dist.A), distB: sum(dist.B), distC: sum(dist.C) },
+      pf: { total: pfTotal, drawn: drawnTotal, peak: peakDebt, unpaid, unpaidTotal,
+            topup: topupSum, ltv: pfTotal / revenue,
+            ltvSenior: P.pf[0].amt / revenue, ltvMezz: (P.pf[0].amt + P.pf[1].amt) / revenue,
+            undrawnAtStart },
+      coverage,
+      series: { inflow, opex: opexOut, interest: interestArr, fee: feeArr, balance: balSeries, draw: drawSeries,
+                eq: eqAll, proj: projCF, receipts: sales.receipts },
+      defaulted: unpaidTotal > 1e-6,
+      lossC: eqC.reduce((s, x) => s + x, 0) < -1e-9
+    };
+  }
+
+  /* 최소 총분양률(PF 상환선): 선순위 / 중순위까지 / 전체 PF를 모두 갚기 위한 분양률 */
+  function exitRates(P0) {
+    const tiers = [1, 2, 3];
+    return tiers.map(n => {
+      const ok = r => {
+        const base = Object.assign({}, P0, { finalSold: r });
+        const res = run(base);
+        let unpaid = 0;
+        for (let k = 0; k < n; k++) unpaid += res.pf.unpaid[k];
+        return unpaid < 0.05;   // 5백만원 미만 오차는 상환으로 본다
+      };
+      if (!ok(1.0)) return NaN;
+      let lo = 0, hi = 1.0;
+      for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+      return hi;
+    });
+  }
+
+  return { PY, BASE, run, exitRates, clone };
+});
+
+/*
+ * montecarlo.js — 몬테카를로 위험분석 (수업: 시나리오·민감도를 확률분포로 확장)
+ * "시장 요인 z" 하나가 분양가·공사비·금리·공기·선분양률을 함께 움직이게 하여 변수들이 같이 나빠지는 위험을 반영합니다.
+ * 동일 시드 → 동일 결과(재현 가능).
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./finance.js'), require('./model.js'));
+  else root.PFMonte = factory(root.PFFinance, root.PFModel);
+})(typeof self !== 'undefined' ? self : this, function (F, M) {
+  'use strict';
+
+  /* 기본 분포 가정(모두 화면에서 수정 가능). rho = 시장요인과의 상관(−1~1) */
+  const DEFAULTS = {
+    runs: 10000, seed: 20261207,
+    sigmaPrice: 0.12, rhoPrice: 0.70,        // 분양가 변동성(로그 정규), 시장과 같은 방향
+    sigmaCost: 0.07, rhoCost: 0.30,          // 공사비 변동성, 호황일수록 공사비도 오름
+    sigmaRate: 0.010, rhoRate: -0.40,        // 금리 가산(%p), 불황일수록 금리 상승
+    delayMean: 2.0, delaySd: 3.0, rhoDelay: -0.30, delayMax: 12, // 공기 지연(개월), 불황일수록 길어짐
+    sigmaPresale: 0.15, rhoPresale: 0.70     // 준공 시 선분양률 변동, 시장과 같은 방향
+  };
+
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+  /* 시뮬레이션 객체: step(k)로 k회씩 나눠 실행(화면이 멈추지 않도록), result()로 통계 산출 */
+  function create(base, cfgIn) {
+    const c = Object.assign({}, DEFAULTS, cfgIn || {});
+    const R = F.rng(c.seed);
+    const baseP = Object.assign({}, M.BASE, base || {}, { lite: true });
+    const n = c.runs;
+    const profit = new Float64Array(n), margin = new Float64Array(n);
+    let i = 0, nLoss = 0, nTopup = 0, nDefault = 0, nCloss = 0, nMargin12 = 0, nIRRlow = 0;
+    const idio = rho => Math.sqrt(1 - rho * rho);
+
+    function one() {
+      const z = R.norm();
+      const priceMult = Math.exp(c.sigmaPrice * (c.rhoPrice * z + idio(c.rhoPrice) * R.norm()));
+      const costMult = Math.exp(c.sigmaCost * (c.rhoCost * z + idio(c.rhoCost) * R.norm()));
+      const rateAdd = c.sigmaRate * (c.rhoRate * z + idio(c.rhoRate) * R.norm());
+      const delay = clamp(Math.round(c.delayMean + c.delaySd * (c.rhoDelay * z + idio(c.rhoDelay) * R.norm())), 0, c.delayMax);
+      const presale = clamp(baseP.presale + c.sigmaPresale * (c.rhoPresale * z + idio(c.rhoPresale) * R.norm()), 0.15, 1);
+      const r = M.run(Object.assign({}, baseP, { priceMult: baseP.priceMult * priceMult, costMult: baseP.costMult * costMult,
+        rateAdd: baseP.rateAdd + rateAdd, delay: baseP.delay + delay, presale }));
+      profit[i] = r.profit; margin[i] = r.margin;
+      if (r.profit < 0) nLoss++;
+      if (r.margin >= 0.12) nMargin12++;
+      if (r.pf.topup > 1e-6) nTopup++;
+      if (r.defaulted) nDefault++;
+      if (r.lossC) nCloss++;
+      if (!(r.equityIRR >= 0.12)) nIRRlow++;
+      i++;
+    }
+
+    function step(k) { const end = Math.min(n, i + k); while (i < end) one(); return i / n; }
+    function done() { return i >= n; }
+
+    function result() {
+      const sorted = Array.from(profit).sort((a, b) => a - b);
+      const mean = sorted.reduce((s, x) => s + x, 0) / n;
+      const sd = Math.sqrt(sorted.reduce((s, x) => s + (x - mean) * (x - mean), 0) / (n - 1));
+      const q = p => F.percentile(sorted, p);
+      const tailN = Math.max(1, Math.floor(n * 0.05));
+      const es = sorted.slice(0, tailN).reduce((s, x) => s + x, 0) / tailN;   // 하위 5% 평균
+      const lo = q(0.005), hi = q(0.995), bins = 40, w = (hi - lo) / bins, counts = new Array(bins).fill(0);
+      sorted.forEach(x => { const k = clamp(Math.floor((x - lo) / w), 0, bins - 1); counts[k]++; });
+      return {
+        cfg: c, n, mean, sd, median: q(0.5), p5: q(0.05), p25: q(0.25), p75: q(0.75), p95: q(0.95), min: sorted[0], max: sorted[n - 1],
+        varLoss95: Math.max(0, mean - q(0.05)), expectedShortfall: es,
+        pLoss: nLoss / n, pMargin12: nMargin12 / n, pTopup: nTopup / n, pPFdefault: nDefault / n,
+        pClossEquity: nCloss / n, pEqIRRbelow12: nIRRlow / n,
+        hist: { lo, hi, w, counts }
+      };
+    }
+    return { step, done, result, total: n };
+  }
+
+  /* 한 번에 끝까지(테스트·Node용) */
+  function simulate(base, cfg) {
+    const s = create(base, cfg);
+    s.step(s.total);
+    return s.result();
+  }
+
+  return { DEFAULTS, create, simulate };
+});
+
+/*
+ * ai.js — "AI/데이터 분석" 모듈 (독창성 영역)
+ *  ① 공시지가 구조변화점 탐지(BIC 모형비교) + 레짐별 성장률 + 2029E 부트스트랩
+ *  ② 환원율(Cap rate) 빌드업 몬테카를로
+ *  ③ 합필(124-4 추가 인수) 리얼옵션: CRR 이항모형
+ * 모두 브라우저에서 직접 계산하며 외부 API·키가 필요 없습니다.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./finance.js'), require('./model.js'));
+  else root.PFAI = factory(root.PFFinance, root.PFModel);
+})(typeof self !== 'undefined' ? self : this, function (F, M) {
+  'use strict';
+
+  /* 이태원동 124-3 개별공시지가(원/㎡), 기준일 각 연도 1월 1일. 출처: 토지대장(정부24, 2026-07-23 발급) */
+  const LAND_PRICE_124_3 = [
+    [2002, 1590000], [2003, 2000000], [2004, 2100000], [2005, 2390000], [2006, 2990000], [2007, 3320000],
+    [2008, 3650000], [2009, 3530000], [2010, 3650000], [2011, 3700000], [2012, 4070000], [2013, 4500000],
+    [2014, 4500000], [2015, 4900000], [2016, 5880000], [2017, 7326000], [2018, 8280000], [2019, 9220000],
+    [2020, 9800000], [2021, 10650000], [2022, 11450000], [2023, 27850000], [2024, 28130000], [2025, 29440000],
+    [2026, 31160000]
+  ];
+
+  /* ---------- ① 구조변화점 ---------- */
+  function ols(x, y) {
+    const n = x.length, mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
+    let sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) { sxx += (x[i] - mx) * (x[i] - mx); sxy += (x[i] - mx) * (y[i] - my); }
+    const slope = sxy / sxx, icpt = my - slope * mx;
+    let rss = 0;
+    for (let i = 0; i < n; i++) { const e = y[i] - (icpt + slope * x[i]); rss += e * e; }
+    return { slope, icpt, rss, n };
+  }
+
+  /*
+   * 로그 공시지가에 (a) 직선 1개 vs (b) 변화점 1개(두 직선)를 적합하고 BIC로 비교.
+   * BIC = n·ln(RSS/n) + k·ln(n), (a) k=2, (b) k=4. 값이 작을수록 좋음. 각 구간 최소 3개 연도.
+   */
+  function changePoint(series) {
+    const yrs = series.map(s => s[0]), y = series.map(s => Math.log(s[1])), n = y.length;
+    const single = ols(yrs, y);
+    const bic1 = n * Math.log(single.rss / n) + 2 * Math.log(n);
+    let best = null;
+    for (let b = 3; b <= n - 3; b++) {
+      const a = ols(yrs.slice(0, b), y.slice(0, b)), c = ols(yrs.slice(b), y.slice(b));
+      const rss = a.rss + c.rss, bic = n * Math.log(rss / n) + 4 * Math.log(n);
+      if (!best || bic < best.bic) best = { bic, index: b, year: yrs[b], rss, pre: a, post: c };
+    }
+    const v = series.map(s => s[1]);
+    const cagr = (i0, i1) => Math.pow(v[i1] / v[i0], 1 / (yrs[i1] - yrs[i0])) - 1;
+    const bi = best.index;
+    return {
+      n, single: { bic: bic1, cagrFit: Math.exp(single.slope) - 1 },
+      breakYear: best.year, bicBreak: best.bic, deltaBIC: best.bic - bic1,
+      jump: v[bi] / v[bi - 1] - 1,
+      cagrAll: cagr(0, n - 1), cagrPre: cagr(0, bi - 1), cagrPost: cagr(bi, n - 1),
+      better: best.bic < bic1 - 10 ? '변화점 모형이 압도적으로 우수(ΔBIC<−10)' : (best.bic < bic1 ? '변화점 모형이 약간 우수' : '직선 모형으로 충분')
+    };
+  }
+
+  /*
+   * 미래 공시지가 부트스트랩: 각 연도 성장률을 "이후 레짐(w)" 또는 "이전 레짐(1−w)"의 과거 연간 변화율에서 복원추출.
+   * 변화점 연도의 급등은 반복되지 않는다고 보고 표본에서 제외.
+   */
+  function forecastLandPrice(series, cp, opts) {
+    const o = Object.assign({ years: 3, runs: 20000, wPost: 0.5, seed: 77, area: 561 }, opts || {});
+    const v = series.map(s => s[1]);
+    const g = [];
+    for (let i = 1; i < v.length; i++) g.push({ year: series[i][0], g: v[i] / v[i - 1] });
+    const pre = g.filter(x => x.year < cp.breakYear).map(x => x.g);
+    const post = g.filter(x => x.year > cp.breakYear).map(x => x.g);
+    const R = F.rng(o.seed), out = [];
+    for (let r = 0; r < o.runs; r++) {
+      let p = v[v.length - 1];
+      for (let k = 0; k < o.years; k++) { const pool = R.uni() < o.wPost ? post : pre; p *= pool[Math.floor(R.uni() * pool.length)]; }
+      out.push(p * o.area / 1e8);       // 총액(억)
+    }
+    out.sort((a, b) => a - b);
+    return { p5: F.percentile(out, .05), p50: F.percentile(out, .5), p95: F.percentile(out, .95),
+             current: v[v.length - 1] * o.area / 1e8, targetYear: series[series.length - 1][0] + o.years, wPost: o.wPost };
+  }
+
+  /* ---------- ② 환원율 빌드업 몬테카를로 ---------- */
+  const CAP_DEFAULT = {
+    rf: 3.961,                     // 국고채 3년(%) — 사용자가 최신값으로 갱신
+    items: [
+      { key: 'risk', label: '부동산 위험프리미엄', mu: 2.6, sd: 0.55, sign: +1 },
+      { key: 'liq',  label: '유동성·규모 프리미엄', mu: 0.7, sd: 0.30, sign: +1 },
+      { key: 'g',    label: '임대료 성장률(차감)',  mu: 0.9, sd: 0.40, sign: -1 }
+    ],
+    rfSd: 0.20, runs: 20000, seed: 11
+  };
+  function capRate(opts) {
+    const c = Object.assign({}, CAP_DEFAULT, opts || {});
+    const R = F.rng(c.seed), out = [];
+    for (let i = 0; i < c.runs; i++) {
+      let x = c.rf + c.rfSd * R.norm();
+      c.items.forEach(it => { x += it.sign * (it.mu + it.sd * R.norm()); });
+      out.push(x);
+    }
+    out.sort((a, b) => a - b);
+    const mean = out.reduce((s, x) => s + x, 0) / out.length;
+    return { p5: F.percentile(out, .05), p50: F.percentile(out, .5), p95: F.percentile(out, .95), mean, cfg: c };
+  }
+
+  /* ---------- ③ 합필 리얼옵션 (CRR 이항모형) ---------- */
+  function crrCall(V0, K, r, sigma, T, steps, q, american) {
+    const dt = T / steps, u = Math.exp(sigma * Math.sqrt(dt)), d = 1 / u;
+    const p = (Math.exp((r - q) * dt) - d) / (u - d), disc = Math.exp(-r * dt);
+    const vals = [];
+    for (let j = 0; j <= steps; j++) vals.push(Math.max(V0 * Math.pow(u, steps - j) * Math.pow(d, j) - K, 0));
+    for (let i = steps - 1; i >= 0; i--) {
+      for (let j = 0; j <= i; j++) {
+        let cont = disc * (p * vals[j] + (1 - p) * vals[j + 1]);
+        if (american) cont = Math.max(cont, V0 * Math.pow(u, i - j) * Math.pow(d, j) - K);
+        vals[j] = cont;
+      }
+    }
+    return vals[0];
+  }
+
+  /*
+   * 124-3 단독 개발(기준안)과 124-4 합필 개발(허가 연면적 기준) 사업이익을 같은 모델로 비교.
+   * 합필 증분가치 V = 합필 개발이익(124-4 취득비 제외 전) − 단독 개발이익, 행사가 K = 124-4 취득비.
+   * 합필 시 면적은 허가 연면적(지상 2,112.08㎡, 지하 2,641.4㎡)으로 키우고, 자금규모(PF·자기자본)는 연면적 비율만큼 키움.
+   */
+  function integratedParams(base, K) {
+    const b = Object.assign({}, M.BASE, base || {});
+    const fa = 2112.08 / b.aboveM2, fb = 2641.4 / b.baseM2, ft = (2112.08 + 2641.4) / (b.aboveM2 + b.baseM2);
+    return Object.assign({}, b, {
+      aboveM2: 2112.08, baseM2: 2641.4, cultM2: b.cultM2 * fb,
+      saleRetPy: b.saleRetPy * fa, saleOffPy: b.saleOffPy * fa,
+      indDesign: b.indDesign * ft, indContingency: b.indContingency * ft, indTax: b.indTax * ft, indHold: b.indHold * ft,
+      land: b.land + K,
+      pf: b.pf.map(x => Object.assign({}, x, { amt: x.amt * ft })),
+      equity: { A: b.equity.A * ft, B: b.equity.B * ft, C: b.equity.C * ft }
+    });
+  }
+
+  function mergerOption(base, opts) {
+    const o = Object.assign({ multiples: [1.0, 1.25, 1.5, 2.0], r: 0.03961, sigma: 0.30, T: 1.0, carry: 0.08, steps: 200,
+                              area124_4: 435.4, area124_3: 561 }, opts || {});
+    const b = Object.assign({}, M.BASE, base || {});
+    const unit = b.land / o.area124_3;                     // 124-3 확정가 기준 단가(억/㎡)
+    const alone = M.run(b).profit;
+    const rows = o.multiples.map(m => {
+      const K = unit * o.area124_4 * m;                    // 124-4 취득비(억)
+      const merged = M.run(integratedParams(b, K)).profit;
+      const staticNPV = merged - alone;                    // 지금 합필했을 때 증분이익(취득비 반영)
+      const V0 = merged - alone + K;                       // 증분 사업가치(취득비 제외 전)
+      const optionValue = crrCall(V0, K, o.r, o.sigma, o.T, o.steps, o.carry, true);
+      return { m, K, V0, staticNPV, optionValue, timeValue: optionValue - Math.max(staticNPV, 0) };
+    });
+    return { rows, alone, params: o };
+  }
+
+  return { LAND_PRICE_124_3, changePoint, forecastLandPrice, CAP_DEFAULT, capRate, crrCall, integratedParams, mergerOption };
+});
+
+/*
+ * analysis.js — 화면과 무관한 분석 함수(스트레스·민감도·역산). Node 테스트 가능.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./finance.js'), require('./model.js'));
+  else root.PFAnalysis = factory(root.PFFinance, root.PFModel);
+})(typeof self !== 'undefined' ? self : this, function (F, M) {
+  'use strict';
+
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+  /* 변경량(patch)을 현재 입력에 겹쳐서 새 입력을 만든다. 곱·가산·덮어쓰기 구분. */
+  function apply(P, d) {
+    const q = M.clone(P);
+    if (d.priceMult != null) q.priceMult *= d.priceMult;
+    if (d.costMult != null) q.costMult *= d.costMult;
+    if (d.rateAdd != null) q.rateAdd += d.rateAdd;
+    if (d.delay != null) q.delay += d.delay;
+    if (d.presaleAdd != null) q.presale = clamp(q.presale + d.presaleAdd, 0.05, 1);
+    if (d.landMult != null) q.land *= d.landMult;
+    if (d.capAdd != null) q.cultCap = clamp(q.cultCap + d.capAdd, 0.02, 0.2);
+    if (d.lateDiscount != null) q.lateDiscount = d.lateDiscount;
+    return q;
+  }
+
+  const STRESS = [
+    { name: '① 분양가 −10%', d: { priceMult: 0.9 } },
+    { name: '② 공사비 +10%', d: { costMult: 1.1 } },
+    { name: '③ 금리 +200bp', d: { rateAdd: 0.02 } },
+    { name: '④ 공기 6개월 지연', d: { delay: 6 } },
+    { name: '⑤ 선분양률 −30%p', d: { presaleAdd: -0.3 } },
+    { name: '⑥ 복합충격(①+②+③+④, 준공 후 할인 5%)', d: { priceMult: 0.9, costMult: 1.1, rateAdd: 0.02, delay: 6, lateDiscount: 0.05 } }
+  ];
+
+  function stressTable(P) {
+    const base = M.run(P);
+    const rows = STRESS.map(s => {
+      const r = M.run(apply(P, s.d));
+      return { name: s.name, profit: r.profit, dProfit: r.profit - base.profit, margin: r.margin, equityIRR: r.equityIRR,
+               topup: r.pf.topup, interest: r.cost.interest, defaulted: r.defaulted, unpaid: r.pf.unpaidTotal, lossC: r.lossC };
+    });
+    return { base, rows };
+  }
+
+  const SENS = [
+    { label: '분양가 ±10%', lo: { priceMult: 0.9 }, hi: { priceMult: 1.1 }, ll: '−10%', hl: '+10%' },
+    { label: '공사비 ±10%', lo: { costMult: 1.1 }, hi: { costMult: 0.9 }, ll: '+10%', hl: '−10%' },
+    { label: '토지가 ±10%', lo: { landMult: 1.1 }, hi: { landMult: 0.9 }, ll: '+10%', hl: '−10%' },
+    { label: '금리 ±200bp', lo: { rateAdd: 0.02 }, hi: { rateAdd: -0.02 }, ll: '+200bp', hl: '−200bp' },
+    { label: '공기 +6개월 / −3개월', lo: { delay: 6 }, hi: { delay: -3 }, ll: '+6개월', hl: '−3개월' },
+    { label: '선분양률 ±20%p', lo: { presaleAdd: -0.2 }, hi: { presaleAdd: 0.2 }, ll: '−20%p', hl: '+20%p' },
+    { label: '문화시설 환원율 ±1%p', lo: { capAdd: 0.01 }, hi: { capAdd: -0.01 }, ll: '+1%p', hl: '−1%p' }
+  ];
+
+  function tornado(P) {
+    const base = M.run(Object.assign({}, P, { lite: true })).profit;
+    const ev = d => M.run(Object.assign(apply(P, d), { lite: true })).profit - base;
+    return SENS.map(s => ({ label: s.label, down: ev(s.lo), up: ev(s.hi), dl: s.ll, ul: s.hl }))
+               .sort((a, b) => (Math.abs(b.down) + Math.abs(b.up)) - (Math.abs(a.down) + Math.abs(a.up)));
+  }
+
+  /* 적정 토지가격: mode 'margin'(이익률) | 'irr'(Equity IRR) 목표를 만족하는 토지 매입가(억). 못 풀면 NaN */
+  function solveLand(P, mode, target) {
+    const f = L => { const r = M.run(Object.assign({}, P, { land: L, lite: true })); return mode === 'irr' ? r.equityIRR : r.margin; };
+    return F.solve(f, 20, 800, target, 1e-6);
+  }
+
+  /* 분양가 배율(현재 입력 대비): 이익률 목표 / 손익분기(이익 0)를 만족하는 배율 */
+  function solvePriceMult(P, targetMargin) {
+    const f = m => M.run(Object.assign(apply(P, { priceMult: m }), { lite: true })).margin;
+    return F.solve(f, 0.3, 2.0, targetMargin, 1e-6);
+  }
+
+  return { apply, STRESS, stressTable, SENS, tornado, solveLand, solvePriceMult };
+});
+
+/*
+ * data.js — 화면에 쓰는 고정 데이터(입력 항목 정의, 프리셋, 수업 개념 매핑)
+ * 입력 항목을 바꾸고 싶으면 FIELDS 배열만 고치면 화면·검증이 같이 바뀝니다.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PFData = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* scale: 화면 표시 배율(예: 0.7 → 70 %). int: 정수만 허용. */
+  const FIELDS = [
+    { group: '토지·분양', items: [
+      { id: 'land',     label: '토지 매입가', unit: '억원', min: 50, max: 600, step: 1, get: P => P.land, set: (P, v) => { P.land = v; } },
+      { id: 'priceRet', label: '판매시설 분양가', unit: '억원/평', min: 0.3, max: 3, step: 0.01, get: P => P.priceRet, set: (P, v) => { P.priceRet = v; } },
+      { id: 'priceOff', label: '업무시설 분양가', unit: '억원/평', min: 0.3, max: 3, step: 0.01, get: P => P.priceOff, set: (P, v) => { P.priceOff = v; } },
+      { id: 'presale',  label: '준공 시 선분양률', unit: '%', min: 0, max: 100, step: 1, scale: 100, get: P => P.presale, set: (P, v) => { P.presale = v; } },
+      { id: 'cultCap',  label: '문화시설 매각 환원율', unit: '%', min: 3, max: 12, step: 0.1, scale: 100, get: P => P.cultCap, set: (P, v) => { P.cultCap = v; } }
+    ]},
+    { group: '공사', items: [
+      { id: 'costAbove', label: '지상 공사비', unit: '억원/평', min: 0.04, max: 0.3, step: 0.001, get: P => P.costAbove, set: (P, v) => { P.costAbove = v; } },
+      { id: 'conMonths', label: '공사기간', unit: '개월', min: 12, max: 48, step: 1, int: true, get: P => P.conMonths, set: (P, v) => { P.conMonths = v; } },
+      { id: 'delay',     label: '공기 지연', unit: '개월', min: 0, max: 24, step: 1, int: true, get: P => P.delay, set: (P, v) => { P.delay = v; } }
+    ]},
+    { group: 'PF 대출', items: [
+      { id: 'pf0', label: '선순위 한도', unit: '억원', min: 0, max: 400, step: 1, get: P => P.pf[0].amt, set: (P, v) => { P.pf[0].amt = v; } },
+      { id: 'pf1', label: '중순위 한도', unit: '억원', min: 0, max: 200, step: 1, get: P => P.pf[1].amt, set: (P, v) => { P.pf[1].amt = v; } },
+      { id: 'pf2', label: '후순위 한도', unit: '억원', min: 0, max: 100, step: 1, get: P => P.pf[2].amt, set: (P, v) => { P.pf[2].amt = v; } },
+      { id: 'rate0', label: '선순위 금리', unit: '%', min: 2, max: 15, step: 0.1, scale: 100, get: P => P.pf[0].rate, set: (P, v) => { P.pf[0].rate = v; } },
+      { id: 'rate1', label: '중순위 금리', unit: '%', min: 2, max: 18, step: 0.1, scale: 100, get: P => P.pf[1].rate, set: (P, v) => { P.pf[1].rate = v; } },
+      { id: 'rate2', label: '후순위 금리', unit: '%', min: 2, max: 20, step: 0.1, scale: 100, get: P => P.pf[2].rate, set: (P, v) => { P.pf[2].rate = v; } },
+      { id: 'rateAdd', label: '금리 가산(스트레스)', unit: '%p', min: -2, max: 5, step: 0.1, scale: 100, get: P => P.rateAdd, set: (P, v) => { P.rateAdd = v; } }
+    ]},
+    { group: '자기자본', items: [
+      { id: 'eqA', label: 'A 시행사', unit: '억원', min: 0, max: 200, step: 1, get: P => P.equity.A, set: (P, v) => { P.equity.A = v; } },
+      { id: 'eqB', label: 'B 재무적투자자', unit: '억원', min: 0, max: 200, step: 1, get: P => P.equity.B, set: (P, v) => { P.equity.B = v; } },
+      { id: 'eqC', label: 'C 재무적투자자', unit: '억원', min: 0, max: 200, step: 1, get: P => P.equity.C, set: (P, v) => { P.equity.C = v; } }
+    ]}
+  ];
+
+  /* 프리셋: 기준안에 덮어쓸 값만 적는다 */
+  const PRESETS = {
+    base:   { label: '기준안', patch: {} },
+    conservative: { label: '보수안', patch: { priceMult: 0.92, costMult: 1.05, rateAdd: 0.01, delay: 3, presale: 0.55 } },
+    bull:   { label: '낙관안', patch: { priceMult: 1.05, costMult: 0.98, presale: 0.8 } }
+  };
+
+  /* 수업에서 배운 개념 → 이 프로그램의 구현 위치. 주차 번호는 확인되지 않아 적지 않았습니다(4주차 토지가 역산만 사용자 기억 기준). */
+  const MAPPING = [
+    { concept: '사업수지(수입·지출·이익률)', where: '[요약] 탭 사업수지표', how: '매출(분양+문화시설 매각) − 총사업비(토지·취득세·공사·간접·금융)' },
+    { concept: '월별 현금흐름과 시간가치', where: '[현금흐름] 탭', how: '월 단위 입출금표, 자금 모자란 달 자동 조달(자기자본→PF→시행사 보충)' },
+    { concept: 'NPV · IRR (Project / Equity)', where: '[요약] KPI, [현금흐름] 탭', how: '월 IRR을 이분법으로 풀고 (1+r)^12−1 로 연 환산' },
+    { concept: '적정 토지가격 역산 (4주차)', where: '[토지가 역산] 탭', how: '목표 이익률 또는 Equity IRR을 만족하는 토지가를 이분법으로 계산' },
+    { concept: 'PF 구조 · 선/중/후순위 · LTV', where: '[PF·구조] 탭', how: 'LTV, 공사비 확보율, 상환선 분양률, 상환 순서(선→중→후)' },
+    { concept: '자기자본 워터폴 · 지분별 수익', where: '[PF·구조] 탭', how: 'B·C 12% 우선배당 → A 10% → 잔여 A 30% / B·C 70%' },
+    { concept: '민감도 · 시나리오 · 스트레스', where: '[스트레스] 탭', how: '토네이도(변수별 영향도) + 6개 충격 시나리오(복합충격 포함)' },
+    { concept: '확률적 위험분석(몬테카를로)', where: '[몬테카를로] 탭', how: '시장 요인 1개로 분양가·공사비·금리·공기·선분양률이 함께 움직이도록 1만 회 반복' },
+    { concept: '데이터·AI 분석 (독창 영역)', where: '[AI 분석] 탭', how: '공시지가 구조변화점(BIC), 환원율 빌드업 확률분포, 합필 리얼옵션(CRR 이항모형), 투자심사 프롬프트 생성' }
+  ];
+
+  return { FIELDS, PRESETS, MAPPING };
+});
+
+/*
+ * charts.js — 외부 라이브러리 없이 SVG 문자열로 그리는 차트. 색은 CSS 변수(--c1~)를 따라 다크모드에 자동 대응.
+ * 모든 텍스트는 esc()로 이스케이프합니다.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PFCharts = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (x, d) => Number(x).toLocaleString('ko-KR', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d });
+
+  /* 보기 좋은 눈금 */
+  function ticks(lo, hi, n) {
+    if (!(hi > lo)) { hi = lo + 1; }
+    const raw = (hi - lo) / (n || 5), mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || raw;
+    const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, out = [];
+    for (let v = a; v <= b + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+    return out;
+  }
+
+  const W = 720, H = 300, M = { l: 52, r: 16, t: 14, b: 34 };
+  const open = (label, h) => `<svg viewBox="0 0 ${W} ${h || H}" role="img" aria-label="${esc(label)}" class="chart" preserveAspectRatio="xMidYMid meet">`;
+
+  function yAxis(tk, y, w) {
+    return tk.map(v => `<line x1="${M.l}" x2="${w - M.r}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${M.l - 6}" y="${y(v) + 4}" class="ax" text-anchor="end">${fmt(v, Math.abs(tk[1] - tk[0]) < 1 ? 1 : 0)}</text>`).join('');
+  }
+
+  /* 월별 현금흐름: 입금(위) / 지출(아래) 막대 + PF 잔액 선 */
+  function cashflow(series, completion) {
+    const n = series.inflow.length;
+    const out = Array.from({ length: n }, (_, t) => (series.opex[t] || 0) + (series.interest[t] || 0) + (series.fee[t] || 0));
+    const inn = series.inflow.map(x => x || 0), bal = series.balance.map(x => x || 0);
+    const hi = Math.max(...inn, ...bal, 1), lo = -Math.max(...out, 1);
+    const tk = ticks(lo, hi, 6), y0 = tk[0], y1 = tk[tk.length - 1];
+    const y = v => M.t + (H - M.t - M.b) * (1 - (v - y0) / (y1 - y0));
+    const x = t => M.l + (W - M.l - M.r) * (t + 0.5) / n, bw = Math.max(2, (W - M.l - M.r) / n * 0.7);
+    let s = open('월별 현금흐름과 PF 잔액') + yAxis(tk, y, W);
+    for (let t = 0; t < n; t++) {
+      if (inn[t] > 0) s += `<rect x="${x(t) - bw / 2}" y="${y(inn[t])}" width="${bw}" height="${y(0) - y(inn[t])}" class="b-in"><title>${t}개월 입금 ${fmt(inn[t], 1)}억</title></rect>`;
+      if (out[t] > 0) s += `<rect x="${x(t) - bw / 2}" y="${y(0)}" width="${bw}" height="${y(-out[t]) - y(0)}" class="b-out"><title>${t}개월 지출 ${fmt(out[t], 1)}억</title></rect>`;
+      if (t % 6 === 0) s += `<text x="${x(t)}" y="${H - 22}" class="ax" text-anchor="middle">${t}</text>`;
+    }
+    s += `<polyline points="${bal.map((v, t) => `${x(t)},${y(v)}`).join(' ')}" class="ln-a" fill="none"/>`;
+    if (completion != null && completion < n) s += `<line x1="${x(completion)}" x2="${x(completion)}" y1="${M.t}" y2="${H - M.b}" class="mark"/><text x="${x(completion) + 4}" y="${M.t + 10}" class="ax">준공</text>`;
+    s += `<text x="${W / 2}" y="${H - 4}" class="ax" text-anchor="middle">개월(0=토지 계약)</text></svg>`;
+    return s;
+  }
+
+  /* 히스토그램 (몬테카를로 이익 분포, 억원) */
+  function histogram(h, marks) {
+    const mx = Math.max(...h.counts, 1), n = h.counts.length;
+    const x = v => M.l + (W - M.l - M.r) * (v - h.lo) / (h.hi - h.lo), y = c => M.t + (H - M.t - M.b) * (1 - c / mx);
+    let s = open('몬테카를로 사업이익 분포') ;
+    h.counts.forEach((c, i) => {
+      const x0 = x(h.lo + i * h.w), x1 = x(h.lo + (i + 1) * h.w), mid = h.lo + (i + 0.5) * h.w;
+      s += `<rect x="${x0 + 0.5}" y="${y(c)}" width="${Math.max(1, x1 - x0 - 1)}" height="${y(0) - y(c)}" class="${mid < 0 ? 'b-out' : 'b-in'}"><title>${fmt(mid, 0)}억 부근 ${c}회</title></rect>`;
+    });
+    ticks(h.lo, h.hi, 7).filter(v => v >= h.lo && v <= h.hi).forEach(v => { s += `<text x="${x(v)}" y="${H - 22}" class="ax" text-anchor="middle">${fmt(v)}</text>`; });
+    (marks || []).forEach((m, i) => {
+      if (m.v < h.lo || m.v > h.hi) return;
+      s += `<line x1="${x(m.v)}" x2="${x(m.v)}" y1="${M.t}" y2="${H - M.b}" class="mark"/><text x="${x(m.v) + 4}" y="${M.t + 12 + i * 12}" class="ax">${esc(m.label)} ${fmt(m.v, 0)}</text>`;
+    });
+    if (h.lo < 0 && h.hi > 0) s += `<line x1="${x(0)}" x2="${x(0)}" y1="${M.t}" y2="${H - M.b}" class="zero"/>`;
+    s += `<text x="${W / 2}" y="${H - 4}" class="ax" text-anchor="middle">사업이익(억원)</text></svg>`;
+    return s;
+  }
+
+  /* 토네이도: rows = [{label, down, up}] (기준 대비 이익 변화, 억원) */
+  function tornado(rows) {
+    const rh = 30, h = M.t + rows.length * rh + 30;
+    const ext = Math.max(...rows.map(r => Math.max(Math.abs(r.down), Math.abs(r.up))), 1) * 1.15;
+    const cx = 200 + (W - 200 - M.r) / 2, k = (W - 200 - M.r) / 2 / ext;
+    let s = open('변수별 사업이익 민감도', h);
+    rows.forEach((r, i) => {
+      const yy = M.t + i * rh;
+      s += `<text x="190" y="${yy + 19}" class="ax" text-anchor="end">${esc(r.label)}</text>`;
+      [[r.down, r.dl], [r.up, r.ul]].forEach(([v, lab]) => {
+        const w = Math.abs(v) * k, xx = v >= 0 ? cx : cx - w;
+        s += `<rect x="${xx}" y="${yy + 4}" width="${Math.max(w, 1)}" height="${rh - 10}" class="${v >= 0 ? 'b-in' : 'b-out'}"><title>${esc(lab || '')} ${v >= 0 ? '+' : ''}${fmt(v, 1)}억</title></rect>`;
+      });
+    });
+    s += `<line x1="${cx}" x2="${cx}" y1="${M.t - 4}" y2="${h - 24}" class="zero"/><text x="${cx}" y="${h - 8}" class="ax" text-anchor="middle">기준 이익 대비 변화(억원)</text></svg>`;
+    return s;
+  }
+
+  /* 공시지가: 실제값 + 변화점 전/후 추세선 (로그 눈금 대신 억원/㎡ 선형) */
+  function landPrice(series, cp, fits) {
+    const xs = series.map(s => s[0]), ys = series.map(s => s[1] / 1e4);   // 만원/㎡
+    const tk = ticks(0, Math.max(...ys), 5), y1 = tk[tk.length - 1];
+    const x = v => M.l + (W - M.l - M.r) * (v - xs[0]) / (xs[xs.length - 1] - xs[0]), y = v => M.t + (H - M.t - M.b) * (1 - v / y1);
+    let s = open('이태원동 124-3 개별공시지가 추이와 구조변화점') + yAxis(tk, y, W);
+    s += `<polyline points="${series.map((p, i) => `${x(p[0])},${y(ys[i])}`).join(' ')}" class="ln-a" fill="none"/>`;
+    series.forEach((p, i) => { s += `<circle cx="${x(p[0])}" cy="${y(ys[i])}" r="3" class="dot"><title>${p[0]}년 ${fmt(ys[i])}만원/㎡</title></circle>`; if (i % 4 === 0) s += `<text x="${x(p[0])}" y="${H - 22}" class="ax" text-anchor="middle">${p[0]}</text>`; });
+    if (cp) s += `<line x1="${x(cp.breakYear - 0.5)}" x2="${x(cp.breakYear - 0.5)}" y1="${M.t}" y2="${H - M.b}" class="mark"/><text x="${x(cp.breakYear - 0.5) - 4}" y="${M.t + 12}" class="ax" text-anchor="end">변화점 ${cp.breakYear}</text>`;
+    s += `<text x="${W / 2}" y="${H - 4}" class="ax" text-anchor="middle">연도 / 단위 만원/㎡</text></svg>`;
+    return s;
+  }
+
+  return { esc, fmt, histogram, cashflow, tornado, landPrice, ticks };
+});
+
+/*
+ * ui.js — 화면 부품(안전한 DOM 생성, 표, KPI 카드, 입력 폼·검증). innerHTML에 사용자 입력을 넣지 않습니다.
+ */
+(function (root) {
+  'use strict';
+
+  const num = (x, d) => (x == null || Number.isNaN(x) || !Number.isFinite(x)) ? '—' : Number(x).toLocaleString('ko-KR', { minimumFractionDigits: d == null ? 1 : d, maximumFractionDigits: d == null ? 1 : d });
+  const eok = (x, d) => num(x, d == null ? 1 : d) + (Number.isFinite(x) ? '억' : '');
+  const pct = (x, d) => Number.isFinite(x) ? num(x * 100, d == null ? 1 : d) + '%' : '—';
+
+  /* h('div', {class:'a'}, '글자', node) — 문자열은 textContent로 들어가므로 XSS 안전 */
+  function h(tag, attrs) {
+    const e = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      if (attrs[k] == null || attrs[k] === false) continue;
+      if (k === 'class') e.className = attrs[k]; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]);
+    }
+    for (let i = 2; i < arguments.length; i++) {
+      const c = arguments[i];
+      if (c == null || c === false) continue;
+      e.appendChild(typeof c === 'object' && c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return e;
+  }
+
+  function svgNode(markup) { const d = document.createElement('div'); d.innerHTML = markup; return d; }   // markup은 charts.js가 이스케이프한 문자열만
+
+  function table(headers, rows, opts) {
+    const o = opts || {};
+    const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') });
+    if (o.caption) t.appendChild(h('caption', null, o.caption));
+    t.appendChild(h('thead', null, h('tr', null, ...headers.map((x, i) => h('th', { scope: 'col', class: i ? 'n' : '' }, x)))));
+    const tb = h('tbody');
+    rows.forEach(r => {
+      const tone = r.tone; const cells = r.cells || r;
+      tb.appendChild(h('tr', { class: tone || '' }, ...cells.map((c, i) => h(i ? 'td' : 'th', { class: i ? 'n' : '', scope: i ? null : 'row' }, c))));
+    });
+    t.appendChild(tb);
+    return h('div', { class: 'tbl-wrap', tabindex: '0', role: 'region', 'aria-label': o.caption || '표' }, t);
+  }
+
+  function kpi(label, value, sub, tone) {
+    return h('div', { class: 'kpi ' + (tone || '') }, h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), sub ? h('div', { class: 'kpi-s' }, sub) : null);
+  }
+
+  /* 입력 폼: fields(data.js)로 만들고, 값이 바뀌면 검증 후 onChange(patchedP). 잘못된 값은 모델에 반영하지 않음 */
+  function buildForm(box, groups, getP, onChange) {
+    const inputs = {};
+    groups.forEach(g => {
+      const fs = h('fieldset', { class: 'grp' }, h('legend', null, g.group));
+      g.items.forEach(f => {
+        const id = 'f-' + f.id, err = h('div', { class: 'err', id: id + '-e', role: 'alert' });
+        const inp = h('input', { id, type: 'number', inputmode: 'decimal', min: f.min, max: f.max, step: f.step, 'aria-describedby': id + '-e' });
+        inp.addEventListener('input', () => {
+          const raw = inp.value.trim();
+          let msg = '';
+          const v = Number(raw);
+          if (raw === '') msg = '값을 입력하세요';
+          else if (!Number.isFinite(v)) msg = '숫자만 입력하세요';
+          else if (f.int && !Number.isInteger(v)) msg = '정수로 입력하세요';
+          else if (v < f.min || v > f.max) msg = f.min + ' ~ ' + f.max + ' 범위로 입력하세요';
+          err.textContent = msg; inp.setAttribute('aria-invalid', msg ? 'true' : 'false');
+          if (msg) return;
+          const P = getP(); f.set(P, f.scale ? v / f.scale : v); onChange(P);
+        });
+        inputs[f.id] = { inp, f, err };
+        fs.appendChild(h('div', { class: 'fld' }, h('label', { for: id }, f.label, h('span', { class: 'u' }, ' (' + f.unit + ')')), inp, err));
+      });
+      box.appendChild(fs);
+    });
+    return {
+      fill(P) {
+        Object.keys(inputs).forEach(k => { const { inp, f, err } = inputs[k]; const v = f.get(P); inp.value = String(+(f.scale ? v * f.scale : v).toFixed(4)); err.textContent = ''; inp.setAttribute('aria-invalid', 'false'); });
+      }
+    };
+  }
+
+  function download(name, text, mime) {
+    const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + text], { type: mime || 'text/csv;charset=utf-8' })), download: name });
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 아래 대체 방법 */ }
+    const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove(); return ok;
+  }
+
+  root.PFUI = { num, eok, pct, h, svgNode, table, kpi, buildForm, download, copyText };
+})(typeof self !== 'undefined' ? self : this);
+
+/*
+ * app.js — 화면 조립. 입력(P) 하나가 바뀌면 모든 탭을 다시 계산합니다(몬테카를로만 버튼 실행).
+ */
+(function () {
+  'use strict';
+  const { h, num, eok, pct, table, kpi, svgNode, download, copyText } = PFUI;
+  const M = PFModel, A = PFAnalysis, AI = PFAI, C = PFCharts, D = PFData, MC = PFMonte;
+
+  const TABS = [['summary', '요약'], ['cash', '현금흐름'], ['struct', 'PF·구조'], ['land', '토지가 역산'], ['stress', '스트레스'],
+                ['mc', '몬테카를로'], ['ai', 'AI 분석'], ['map', '수업 매핑'], ['about', '한계·출처']];
+  const STORE = 'pf-sim:v1';
+  const S = { P: M.clone(M.BASE), active: 'summary', mc: null, mcKey: '', mcRun: null, landTarget: { margin: 12, irr: 15 }, ai: { wPost: 0.5, rf: 3.961, sigma: 0.30 } };
+  const panels = {}, tabBtns = {};
+  const $ = id => document.getElementById(id);
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(STORE)); } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) { /* 저장 불가 환경은 무시 */ } }
+  };
+  const key = () => JSON.stringify(S.P);
+  const sign = x => (x >= 0 ? '+' : '') + num(x, 1);
+  const tone = (x, good, bad) => x >= good ? 'good' : (x < bad ? 'bad' : 'warn');
+
+  /* ---------- 요약 ---------- */
+  function renderSummary(r) {
+    const el = panels.summary, ex = M.exitRates(S.P);
+    const verdict = r.defaulted ? ['bad', `PF 원리금 ${eok(r.pf.unpaidTotal)}이 상환되지 않습니다. 현재 가정으로는 구조가 성립하지 않습니다.`]
+      : r.pf.topup > 0.05 ? ['warn', `이익은 ${eok(r.profit)}이지만 공사 중 자금이 모자라 시행사 자금보충 ${eok(r.pf.topup)}이 필요합니다.`]
+      : ['good', `PF가 전액 상환되고 이익 ${eok(r.profit)}(이익률 ${pct(r.margin)}), Equity IRR ${pct(r.equityIRR)}입니다.`];
+    const ct = r.cost;
+    el.replaceChildren(
+      h('h2', null, '결론'),
+      h('div', { class: 'box ' + (verdict[0] === 'good' ? '' : 'warn') }, verdict[1]),
+      h('div', { class: 'kpis' },
+        kpi('총매출', eok(r.rev.total), '분양 ' + eok(r.rev.sale, 0) + ' + 문화시설 ' + eok(r.rev.cult + r.rev.op, 0)),
+        kpi('총사업비', eok(ct.total), '금융비용 ' + eok(ct.finance)),
+        kpi('사업이익', eok(r.profit), '이익률 ' + pct(r.margin), tone(r.margin, 0.12, 0)),
+        kpi('Project IRR', pct(r.projectIRR), '차입 전 사업 수익률', ''),
+        kpi('Equity IRR', pct(r.equityIRR), '기준선 12%', tone(r.equityIRR, 0.12, 0.05)),
+        kpi('PF LTV', pct(r.pf.ltv), '선 ' + pct(r.pf.ltvSenior) + ' · 중까지 ' + pct(r.pf.ltvMezz)),
+        kpi('공사비 확보율', pct(r.coverage, 0), '착공~준공 지출 대비', tone(r.coverage, 1, 0.9)),
+        kpi('시행사 자금보충', eok(r.pf.topup), r.pf.topup > 0.05 ? '추가 출자 필요' : '필요 없음', r.pf.topup > 0.05 ? 'warn' : 'good'),
+        kpi('PF 상환선 분양률', pct(ex[2], 0), '후순위까지 전액 상환')
+      ),
+      h('h3', null, '사업수지표 (단위 억원)'),
+      table(['항목', '금액', '비중(매출 대비)'], [
+        ['분양 수입', num(r.rev.sale), pct(r.rev.sale / r.rev.total)],
+        ['문화시설 임대·매각', num(r.rev.cult + r.rev.op), pct((r.rev.cult + r.rev.op) / r.rev.total)],
+        { cells: ['총매출', num(r.rev.total), '100%'], tone: 'sum' },
+        ['토지비', num(ct.land), pct(ct.land / r.rev.total)],
+        ['취득세', num(ct.tax), pct(ct.tax / r.rev.total)],
+        ['직접공사비', num(ct.direct), pct(ct.direct / r.rev.total)],
+        ['간접비(설계·예비·세금·보유·분양수수료)', num(ct.indirect), pct(ct.indirect / r.rev.total)],
+        ['PF 이자', num(ct.interest), pct(ct.interest / r.rev.total)],
+        ['PF 수수료', num(ct.fee), pct(ct.fee / r.rev.total)],
+        { cells: ['총사업비', num(ct.total), pct(ct.total / r.rev.total)], tone: 'sum' },
+        { cells: ['사업이익', num(r.profit), pct(r.margin)], tone: 'sum' }
+      ], { caption: '매출·사업비·이익' }),
+      h('p', { class: 'note' }, '이익률 = 사업이익 ÷ 총매출. IRR은 월 현금흐름의 월 IRR을 (1+r)^12−1로 연 환산한 값입니다. 사업 일정: 토지 계약 0개월 → 착공 ' + S.P.startMonth + '개월 → 준공 ' + r.completion + '개월.')
+    );
+  }
+
+  /* ---------- 현금흐름 ---------- */
+  function renderCash(r) {
+    const s = r.series, n = s.inflow.length;
+    const rows = [];
+    for (let t = 0; t < n; t++) rows.push([String(t), num(s.inflow[t]), num(s.opex[t]), num(s.interest[t], 2), num(s.fee[t], 2), num(s.balance[t]), num(s.draw[t]), num(s.eq[t]), num(s.proj[t])]);
+    const csv = ['월,입금,운영지출,이자,수수료,PF잔액,PF인출,자기자본흐름,프로젝트CF']
+      .concat(Array.from({ length: n }, (_, t) => [t, s.inflow[t], s.opex[t], s.interest[t], s.fee[t], s.balance[t], s.draw[t], s.eq[t], s.proj[t]].map(x => Number(x).toFixed(4)).join(','))).join('\n');
+    panels.cash.replaceChildren(
+      h('h2', null, '월별 현금흐름'),
+      svgNode(C.cashflow(s, r.completion)),
+      h('p', { class: 'note' }, '초록=입금, 주황=지출(공사·이자·수수료), 검은 선=PF 잔액(억원). 막대에 마우스를 올리면 금액이 보입니다.'),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: () => download('pf-sim-cashflow.csv', csv) }, '월별표 CSV 내려받기')),
+      h('details', null, h('summary', null, '월별 표 보기 (' + n + '개월)'), table(['월', '입금', '운영지출', '이자', '수수료', 'PF잔액', 'PF인출', '자기자본', '프로젝트CF'], rows, { compact: true, caption: '월별 현금흐름(억원)' }))
+    );
+  }
+
+  /* ---------- PF·구조 ---------- */
+  function renderStruct(r) {
+    const P = S.P, ex = M.exitRates(P), eq = r.equity;
+    const tr = P.pf.map((t, i) => [t.name, num(t.amt, 0), pct(t.rate + P.rateAdd), pct(t.fee), num(r.pf.unpaid[i], 2), pct(ex[i], 1)]);
+    const own = (nm, c, d, irr) => [nm, num(c), num(d), c > 0 ? num(d / c, 2) + '배' : '—', pct(irr)];
+    panels.struct.replaceChildren(
+      h('h2', null, 'PF 구조와 상환 안정성'),
+      h('div', { class: 'kpis' },
+        kpi('PF 총한도', eok(r.pf.total, 0), '실제 최대 잔액 ' + eok(r.pf.peak)),
+        kpi('LTV (총)', pct(r.pf.ltv), '총 PF ÷ 총매출'),
+        kpi('LTV (선순위)', pct(r.pf.ltvSenior)),
+        kpi('착공 시 미인출 한도', eok(r.pf.undrawnAtStart), '공사비 확보율 분자에 포함'),
+        kpi('공사비 확보율', pct(r.coverage, 0), '(분양입금+미인출PF) ÷ 지출', tone(r.coverage, 1, 0.9))
+      ),
+      table(['순위', '한도(억)', '적용 금리', '수수료', '미상환(억)', '상환선 분양률'], tr, { caption: '순위별 PF 조건과 상환 결과' }),
+      h('p', { class: 'note' }, '상환선 분양률 = 그 순위까지 전액 상환되는 최소 총분양률입니다(오차 0.05억 미만을 상환으로 봄). 현재 준공 시 선분양률은 ' + pct(P.presale, 0) + '입니다.'),
+      h('h3', null, '자기자본 워터폴 (B·C 12% 우선 → A 10% → 잔여 A 30% / B·C 70%)'),
+      table(['주체', '납입(억)', '분배(억)', '배수', 'IRR'], [
+        own('A 시행사', eq.A, eq.distA, r.irrA), own('B 재무적투자자', eq.B, eq.distB, r.irrB), own('C 재무적투자자', eq.C, eq.distC, r.irrC),
+        { cells: ['합계', num(eq.contribTotal), num(eq.distTotal), num(r.equityMultiple, 2) + '배', pct(r.equityIRR)], tone: 'sum' }
+      ], { caption: '지분별 수익' }),
+      r.lossC ? h('div', { class: 'box warn' }, 'C의 원금이 회수되지 않는 가정입니다(손실).') : null
+    );
+  }
+
+  /* ---------- 토지가 역산 ---------- */
+  function renderLand(r) {
+    const P = S.P, T = S.landTarget;
+    const mk = (id, label, val, min, max, step) => h('div', null, h('label', { for: id }, label),
+      h('input', { id, type: 'number', value: String(val), min, max, step, inputmode: 'decimal',
+        onchange: e => { const v = Number(e.target.value); const ok = e.target.value.trim() !== '' && Number.isFinite(v) && v >= min && v <= max; e.target.setAttribute('aria-invalid', ok ? 'false' : 'true'); if (ok) { T[id === 'tm' ? 'margin' : 'irr'] = v; renderLand(S.r); } } }));
+    const L1 = A.solveLand(P, 'margin', T.margin / 100), L2 = A.solveLand(P, 'irr', T.irr / 100);
+    const pm = A.solvePriceMult(P, T.margin / 100), bep = A.solvePriceMult(P, 0);
+    const line = (L, what) => Number.isFinite(L) ? `${what}을 만족하는 최대 토지가 ${eok(L)} (현재 ${eok(P.land, 0)}, 차이 ${sign(L - P.land)}억)` : `${what}을 만족하는 토지가를 20~800억 범위에서 찾지 못했습니다.`;
+    const grid = []; for (let L = Math.round(P.land * 0.8 / 5) * 5; L <= P.land * 1.25; L += 5) {
+      const q = M.run(Object.assign({}, P, { land: L })); grid.push({ cells: [num(L, 0), num(q.profit), pct(q.margin), pct(q.equityIRR), num(q.pf.topup)], tone: q.margin < T.margin / 100 ? 'bad' : '' });
+    }
+    panels.land.replaceChildren(
+      h('h2', null, '적정 토지가격 역산'),
+      h('p', null, '"분양가·공사비·금융조건을 놓고, 토지를 얼마까지 사야 목표 수익이 나오는가?"를 거꾸로 푸는 화면입니다.'),
+      h('div', { class: 'row' }, mk('tm', '목표 이익률 (%)', T.margin, 0, 40, 0.5), mk('ti', '목표 Equity IRR (%)', T.irr, 0, 80, 0.5)),
+      h('div', { class: 'box' }, h('div', null, line(L1, '이익률 ' + T.margin + '%')), h('div', null, line(L2, 'Equity IRR ' + T.irr + '%'))),
+      h('div', { class: 'box' },
+        h('div', null, Number.isFinite(pm) ? `토지가를 현재대로 두면, 이익률 ${T.margin}%에 필요한 분양가는 현재의 ${num(pm * 100, 1)}%입니다.` : '필요 분양가를 찾지 못했습니다.'),
+        h('div', null, Number.isFinite(bep) ? `손익분기(이익 0) 분양가는 현재의 ${num(bep * 100, 1)}%이며, 안전마진은 ${num((1 - bep) * 100, 1)}%입니다.` : '')),
+      table(['토지가(억)', '사업이익', '이익률', 'Equity IRR', '자금보충'], grid, { caption: '토지가별 결과 (빨간 줄 = 목표 이익률 미달)' }),
+      h('p', { class: 'note' }, '실무 팁: 토지주 협상 때 "이익률 12% 기준 상한 ' + (Number.isFinite(L1) ? num(L1, 0) : '—') + '억"처럼 근거 숫자를 바로 제시할 수 있습니다. 분양가 가정이 틀리면 이 숫자도 같이 틀립니다.')
+    );
+  }
+
+  /* ---------- 스트레스 ---------- */
+  function renderStress(r) {
+    const st = A.stressTable(S.P), tor = A.tornado(S.P);
+    panels.stress.replaceChildren(
+      h('h2', null, '스트레스 테스트와 민감도'),
+      h('h3', null, '어떤 변수가 이익을 가장 크게 흔드는가 (토네이도)'),
+      svgNode(C.tornado(tor)),
+      h('p', { class: 'note' }, '주황=이익 감소, 초록=이익 증가. 위쪽 변수일수록 관리가 중요합니다.'),
+      h('h3', null, '충격 시나리오 6개'),
+      table(['시나리오', '이익(억)', '변화', '이익률', 'Equity IRR', '자금보충', 'PF 미상환'],
+        [{ cells: ['기준(현재 입력)', num(st.base.profit), '—', pct(st.base.margin), pct(st.base.equityIRR), num(st.base.pf.topup), num(st.base.pf.unpaidTotal, 2)], tone: 'sum' }]
+          .concat(st.rows.map(x => ({ cells: [x.name, num(x.profit), sign(x.dProfit), pct(x.margin), pct(x.equityIRR), num(x.topup), num(x.unpaid, 2)], tone: (x.defaulted || x.profit < 0) ? 'bad' : '' }))),
+        { caption: '시나리오별 결과' }),
+      h('p', { class: 'note' }, '⑥ 복합충격은 준공 후 잔여 분양을 5% 할인해 파는 가정을 포함합니다. 개별 충격의 합보다 복합충격 손실이 더 큰지 확인해 보세요.')
+    );
+  }
+
+  /* ---------- 몬테카를로 ---------- */
+  function renderMC() {
+    const el = panels.mc, stale = S.mc && S.mcKey !== key();
+    const sel = h('select', { id: 'mc-runs', 'aria-label': '시행 횟수' }, ...[2000, 10000, 30000].map(n => h('option', { value: n, selected: n === (S.mcRuns || 10000) ? 'selected' : null }, n.toLocaleString('ko-KR') + '회')));
+    sel.addEventListener('change', () => { S.mcRuns = Number(sel.value); });
+    const btn = h('button', { type: 'button', class: 'btn primary', id: 'mc-go', onclick: runMC }, S.mcRun ? '실행 중…' : '몬테카를로 실행');
+    if (S.mcRun) btn.disabled = true;
+    const bar = h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, h('i', { id: 'mc-bar' }));
+    const res = S.mc;
+    el.replaceChildren(
+      h('h2', null, '몬테카를로 위험분석'),
+      h('p', null, '분양가·공사비·금리·공기·선분양률을 "시장 요인" 하나에 묶어 함께 흔들며 사업을 수천 번 반복합니다. 나쁜 일이 따로가 아니라 같이 오는 위험을 보려는 것입니다.'),
+      h('div', { class: 'row' }, h('div', null, h('label', { for: 'mc-runs' }, '시행 횟수'), sel), btn),
+      bar,
+      stale ? h('div', { class: 'box warn' }, '입력이 바뀌었습니다. 아래 결과는 이전 입력 기준이니 다시 실행하세요.') : null,
+      res ? h('div', null,
+        h('div', { class: 'kpis' },
+          kpi('평균 이익', eok(res.mean), '표준편차 ' + eok(res.sd)),
+          kpi('중앙값', eok(res.median), '5%~95%: ' + num(res.p5, 0) + ' ~ ' + num(res.p95, 0) + '억'),
+          kpi('손실 확률', pct(res.pLoss), '이익 < 0', tone(1 - res.pLoss, 0.95, 0.85)),
+          kpi('이익률 12% 이상', pct(res.pMargin12)),
+          kpi('자금보충 확률', pct(res.pTopup), '시행사 추가 출자'),
+          kpi('PF 미상환 확률', pct(res.pPFdefault)),
+          kpi('VaR 95% (평균 대비)', eok(res.varLoss95), '하위 5% 기준 감소폭'),
+          kpi('기대부족액(하위5% 평균)', eok(res.expectedShortfall), 'Expected Shortfall')
+        ),
+        svgNode(C.histogram(res.hist, [{ v: res.mean, label: '평균' }, { v: res.p5, label: '5%' }])),
+        h('p', { class: 'note' }, `분포 가정(화면 입력 아님, 코드 montecarlo.js DEFAULTS): 분양가 σ ${res.cfg.sigmaPrice * 100}%, 공사비 σ ${res.cfg.sigmaCost * 100}%, 금리 σ ${res.cfg.sigmaRate * 100}%p, 공기 지연 평균 ${res.cfg.delayMean}개월. 시드 ${res.cfg.seed} 고정이라 같은 입력이면 같은 결과가 나옵니다.`)) : null,
+      h('div', { class: 'box warn' }, '분포의 표준편차·상관 값은 제가 둔 가정이며 실제 시장 데이터로 추정한 값이 아닙니다. 결과 숫자는 "절대 확률"이 아니라 가정 아래의 상대적 위험 감각으로 읽으세요.')
+    );
+  }
+  function runMC() {
+    if (S.mcRun) return;
+    const runs = S.mcRuns || 10000, k = key();
+    S.mcRun = MC.create(S.P, { runs }); renderMC();
+    const tick = () => {
+      const sim = S.mcRun; if (!sim) return;
+      try {
+        const f = sim.step(500); const bar = $('mc-bar');
+        if (bar) { bar.style.width = (f * 100).toFixed(0) + '%'; bar.parentNode.setAttribute('aria-valuenow', (f * 100).toFixed(0)); }
+        if (sim.done()) { S.mc = sim.result(); S.mcKey = k; S.mcRun = null; renderMC(); } else setTimeout(tick, 0);
+      } catch (e) { S.mcRun = null; alertMsg('몬테카를로 실행 중 오류: ' + e.message); renderMC(); }
+    };
+    setTimeout(tick, 0);
+  }
+
+  /* ---------- AI 분석 ---------- */
+  function renderAI(r) {
+    const el = panels.ai, P = S.P, ser = AI.LAND_PRICE_124_3;
+    const cp = AI.changePoint(ser), fc = AI.forecastLandPrice(ser, cp, { wPost: S.ai.wPost });
+    const cap = AI.capRate({ rf: S.ai.rf });
+    const mo = AI.mergerOption(P, { sigma: S.ai.sigma });
+    const sel = (id, label, opts, val, onch) => h('div', null, h('label', { for: id }, label), h('select', { id, onchange: e => onch(Number(e.target.value)) }, ...opts.map(o => h('option', { value: o[0], selected: Math.abs(o[0] - val) < 1e-9 ? 'selected' : null }, o[1]))));
+    const rfIn = h('input', { id: 'ai-rf', type: 'number', value: String(S.ai.rf), step: '0.01', min: '0.5', max: '10', inputmode: 'decimal',
+      onchange: e => { const v = Number(e.target.value); const ok = e.target.value.trim() !== '' && v >= 0.5 && v <= 10; e.target.setAttribute('aria-invalid', ok ? 'false' : 'true'); if (ok) { S.ai.rf = v; renderAIOnly(); } } });
+    el.replaceChildren(
+      h('h2', null, 'AI·데이터 분석'),
+      h('p', { class: 'note' }, '아래 3가지는 이 프로젝트에서 직접 구현한 분석입니다(외부 AI API 호출 없음). 마지막 "투자심사 프롬프트"는 결과를 챗봇에 붙여 넣어 반론을 받기 위한 도구입니다.'),
+
+      h('h3', null, '① 공시지가 구조변화점 탐지 (124-3, 2002~2026)'),
+      svgNode(C.landPrice(ser, cp)),
+      table(['모형', 'BIC (낮을수록 우수)', '연평균 성장률'], [
+        ['직선 1개(변화 없음)', num(cp.single.bic), pct(cp.single.cagrFit)],
+        ['변화점 1개 (' + cp.breakYear + '년)', num(cp.bicBreak), '전 ' + pct(cp.cagrPre) + ' → 후 ' + pct(cp.cagrPost)]
+      ], { caption: 'BIC 모형 비교 (ΔBIC ' + num(cp.deltaBIC) + ')' }),
+      h('div', { class: 'box' }, `${cp.breakYear}년에 공시지가가 ${pct(cp.jump, 0)} 점프했고, ${cp.better}. 단순 전체 CAGR ${pct(cp.cagrAll)}를 쓰면 미래를 과대평가할 수 있어, 변화 이후 성장률(${pct(cp.cagrPost)})을 중시하는 편이 안전합니다.`),
+      h('div', { class: 'row' }, sel('ai-w', '미래 3년 성장률을 뽑을 때 "변화 이후 구간" 비중', [[0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']], S.ai.wPost, v => { S.ai.wPost = v; renderAIOnly(); })),
+      h('p', null, `${fc.targetYear}년 공시지가 기준 토지가치(561㎡): 중앙값 ${eok(fc.p50)} (5%~95% ${num(fc.p5, 0)}~${num(fc.p95, 0)}억), 현재 ${eok(fc.current)}. 이 값은 토지 "공시"가치이며 시세·매입가(${eok(P.land, 0)})와는 다릅니다.`),
+
+      h('h3', null, '② 환원율(Cap rate) 빌드업 몬테카를로'),
+      h('div', { class: 'row' }, h('div', null, h('label', { for: 'ai-rf' }, '무위험수익률(국고채, %) — 최신값으로 직접 갱신하세요'), rfIn)),
+      h('div', { class: 'kpis' }, kpi('환원율 5%', num(cap.p5, 2) + '%'), kpi('중앙값', num(cap.p50, 2) + '%', '현재 모델 ' + pct(P.cultCap, 2)), kpi('환원율 95%', num(cap.p95, 2) + '%')),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: () => { S.P.cultCap = Math.round(cap.p50 * 10) / 1000; syncAll(); } }, '중앙값을 모델 환원율에 적용')),
+      h('p', { class: 'note' }, '환원율 = 무위험수익률 + 위험프리미엄(N 2.6±0.55) + 유동성프리미엄(N 0.7±0.30) − 임대료 성장률(N 0.9±0.40). 프리미엄 값은 제 가정이며 확실하지 않습니다.'),
+
+      h('h3', null, '③ 합필(124-4 추가 인수) 리얼옵션'),
+      h('div', { class: 'row' }, sel('ai-s', '개발가치 변동성 σ', [[0.2, '20%'], [0.3, '30%'], [0.4, '40%']], S.ai.sigma, v => { S.ai.sigma = v; renderAIOnly(); })),
+      table(['124-4 취득 배수', '취득비 K(억)', '증분가치 V(억)', '지금 합필 NPV', '옵션가치', '시간가치'],
+        mo.rows.map(x => [num(x.m, 2) + '배', num(x.K), num(x.V0), sign(x.staticNPV), num(x.optionValue), num(x.timeValue)]), { caption: '124-3 단독 이익 ' + eok(mo.alone) + ' 대비' }),
+      h('p', { class: 'note' }, '해석: 지금 합필해도 NPV가 음수인 배수(예: 1.5배 이상)라도 "나중에 살 권리"는 가치가 남습니다(옵션가치>0). 단, 합필 개발 모델은 면적·자금을 연면적 비율로 키운 단순화이고, 124-4 취득 단가는 124-3 대비 배수 가정입니다(확인되지 않음).'),
+
+      h('h3', null, '④ 투자심사 AI 프롬프트 생성'),
+      buildPrompt(r, cp, cap)
+    );
+  }
+  function renderAIOnly() { if (S.r) renderAI(S.r); }
+  function buildPrompt(r, cp, cap) {
+    const P = S.P, st = A.stressTable(P), ex = M.exitRates(P);
+    const txt = [
+      '당신은 부동산 PF 투자심사역입니다. 아래 사업 요약을 읽고 (1) 승인 반대 논거 5가지, (2) 가장 약한 가정 3개와 검증 방법, (3) 조건부 승인 시 필요한 약정 3가지를 한국어로 간결히 답하세요. 모르는 부분은 추측이라고 표시하세요.',
+      '',
+      `[사업] ${P.name}, 대지 ${P.siteM2}㎡, 토지가 ${num(P.land, 0)}억, 공사 ${P.conMonths}개월`,
+      `[수지] 매출 ${num(r.rev.total)}억 / 총사업비 ${num(r.cost.total)}억 / 이익 ${num(r.profit)}억 (이익률 ${pct(r.margin)})`,
+      `[수익률] Project IRR ${pct(r.projectIRR)}, Equity IRR ${pct(r.equityIRR)}`,
+      `[PF] 총 ${num(r.pf.total, 0)}억(선 ${num(P.pf[0].amt, 0)}/중 ${num(P.pf[1].amt, 0)}/후 ${num(P.pf[2].amt, 0)}), LTV ${pct(r.pf.ltv)}, 공사비 확보율 ${pct(r.coverage, 0)}, 상환선 분양률 ${pct(ex[2], 0)}(현재 선분양 ${pct(P.presale, 0)})`,
+      `[자금보충] ${num(r.pf.topup)}억`,
+      '[스트레스] ' + st.rows.map(x => `${x.name.replace(/\s*\(.*\)/, '')}: 이익 ${num(x.profit, 0)}억`).join(' / '),
+      `[공시지가] ${cp.breakYear}년 구조변화(${pct(cp.jump, 0)} 점프), 이후 CAGR ${pct(cp.cagrPost)}`,
+      `[환원율] 빌드업 중앙값 ${num(cap.p50, 2)}%, 모델 ${pct(P.cultCap, 2)}`,
+      '[한계] 분양가 시장근거 미검증, 시나리오 분포는 가정치'
+    ].join('\n');
+    const ta = h('textarea', { class: 'prompt', readonly: 'readonly', 'aria-label': '투자심사 프롬프트' }); ta.value = txt;
+    const msg = h('span', { class: 'note', role: 'status' });
+    return h('div', null, ta, h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary', onclick: async () => { msg.textContent = (await copyText(txt)) ? '복사했습니다. 챗봇에 붙여 넣으세요.' : '복사에 실패했습니다. 직접 선택해 복사하세요.'; } }, '프롬프트 복사'), msg));
+  }
+
+  /* ---------- 정적 탭 ---------- */
+  function renderMap() {
+    panels.map.replaceChildren(h('h2', null, '수업 개념 → 구현 위치'),
+      table(['수업 개념', '구현 위치', '구현 방식'], D.MAPPING.map(m => [m.concept, m.where, m.how]), { caption: '학습 내용 매핑' }),
+      h('p', { class: 'note' }, '주차 번호는 확인하지 못해 적지 않았습니다. 제출 전에 본인 강의계획서의 주차와 맞춰 고쳐 주세요.'));
+  }
+  function renderAbout() {
+    const li = t => h('li', null, t);
+    panels.about.replaceChildren(h('h2', null, '한계와 출처'),
+      h('h3', null, '이 모델이 못하는 것 / 확인되지 않은 것'),
+      h('ul', null,
+        li('분양가(판매 1.20억/평, 업무 0.80억/평)의 시장 근거는 확인되지 않았습니다. 가정입니다.'),
+        li('무위험수익률 3.961%는 이전에 사용한 값이며 최신값 확인이 필요합니다(AI 분석 탭에서 직접 수정 가능).'),
+        li('124-4 취득 단가는 124-3 단가의 배수 가정이며 실제 매매 협의가가 아닙니다.'),
+        li('몬테카를로의 변동성·상관, 환원율 프리미엄은 제가 둔 가정입니다.'),
+        li('법령·세율(취득세 4.6% 등)은 입력 가정이며 최신 법령으로 검증하지 않았습니다.'),
+        li('이전 PPT/Python 분석과 수치가 일부 다릅니다(금리+200bp 이익 57.7 vs 59.4, 지연 6개월 58.9 vs 57.3, 몬테카를로 손실확률, 공사비 확보율 정의). 자세한 내용은 docs/AI-활용-기록.md를 보세요.')),
+      h('h3', null, '데이터·방법 출처'),
+      h('ul', null,
+        li('토지대장(정부24 발급, 2026-07-23): 개별공시지가 2002~2026, 면적 561㎡'),
+        li('교수 제공 엑셀: 매각가 210억, 허가 연면적, 분양·공사 기준 가정'),
+        li('BIC: Schwarz (1978), Estimating the dimension of a model, Annals of Statistics'),
+        li('CRR 이항모형: Cox, Ross, Rubinstein (1979), Option pricing: a simplified approach, Journal of Financial Economics'),
+        li('Box–Muller 변환, mulberry32 난수(코드 내 구현)')),
+      h('p', { class: 'note' }, '토지 소유자 등 개인 식별 정보는 사용하지 않았습니다.'));
+  }
+
+  /* ---------- 조립 ---------- */
+  function alertMsg(m) { $('alert').textContent = m || ''; }
+  function renderAll() {
+    try {
+      alertMsg('');
+      const r = M.run(S.P); S.r = r;
+      renderSummary(r); renderCash(r); renderStruct(r); renderLand(r); renderStress(r); renderMC(); renderAI(r);
+      store.set(S.P);
+    } catch (e) { alertMsg('계산 중 오류가 발생했습니다: ' + e.message + ' — 입력을 초기화해 보세요.'); }
+  }
+  let form, tmr;
+  function onChange(P) { S.P = P; clearTimeout(tmr); tmr = setTimeout(renderAll, 120); }
+  function syncAll() { form.fill(S.P); renderAll(); }
+  function activate(id) {
+    S.active = id;
+    TABS.forEach(([k]) => { const on = k === id; tabBtns[k].setAttribute('aria-selected', on); tabBtns[k].tabIndex = on ? 0 : -1; panels[k].hidden = !on; });
+  }
+
+  function init() {
+    if (typeof PFModel === 'undefined' || typeof PFUI === 'undefined') { document.body.textContent = '스크립트를 불러오지 못했습니다. 파일 경로를 확인하세요.'; return; }
+    const saved = store.get();
+    if (saved && saved.pf && saved.equity) S.P = Object.assign(M.clone(M.BASE), saved);
+    const tabs = $('tabs'), box = $('panels');
+    TABS.forEach(([k, label], i) => {
+      const b = h('button', { type: 'button', class: 'tab', role: 'tab', id: 'tab-' + k, 'aria-controls': 'panel-' + k, onclick: () => activate(k) }, label);
+      b.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const n = TABS[(i + d + TABS.length) % TABS.length][0]; activate(n); tabBtns[n].focus(); } });
+      tabBtns[k] = b; tabs.appendChild(b);
+      panels[k] = h('section', { class: 'panel', role: 'tabpanel', id: 'panel-' + k, 'aria-labelledby': 'tab-' + k, hidden: 'hidden' }); box.appendChild(panels[k]);
+    });
+    renderMap(); renderAbout();
+    form = PFUI.buildForm($('form'), D.FIELDS, () => M.clone(S.P), onChange);
+    document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+      const pr = D.PRESETS[b.dataset.preset]; S.P = Object.assign(M.clone(M.BASE), pr.patch);
+      document.querySelectorAll('[data-preset]').forEach(x => x.classList.toggle('on', x === b)); syncAll();
+    }));
+    $('reset').addEventListener('click', () => { S.P = M.clone(M.BASE); store.set(null); document.querySelectorAll('[data-preset]').forEach(x => x.classList.toggle('on', x.dataset.preset === 'base')); syncAll(); });
+    if (window.matchMedia && window.matchMedia('(max-width:860px)').matches) $('inputs-box').open = false;
+    activate('summary'); syncAll();
+  }
+  window.__pf = S;                       // 테스트용 노출(읽기)
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+</body></html>
